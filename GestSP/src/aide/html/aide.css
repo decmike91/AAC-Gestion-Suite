@@ -1,0 +1,17 @@
+body { font-family: "Segoe UI", Tahoma, Arial, sans-serif; font-size: 10pt; color: #1d2733; margin: 0; }
+.top { background: #1f4e79; margin: 0; border: none; }
+.page { padding: 6px 22px 22px 22px; max-width: 980px; }
+h1 { color: #1f4e79; font-size: 17pt; margin: 14px 0 8px 0; }
+h2 { color: #1f4e79; font-size: 12.5pt; margin: 20px 0 6px 0; border-bottom: 1px solid #d5dbe5; padding-bottom: 3px; }
+p.lead { font-size: 11pt; }
+table { border-collapse: collapse; margin: 8px 0 12px 0; }
+th { background: #eef2f7; text-align: left; }
+th, td { border: 1px solid #d5dbe5; padding: 4px 8px; vertical-align: top; }
+code, kbd { font-family: Consolas, "Courier New", monospace; background: #f1f4f8; padding: 0 3px; }
+kbd { border: 1px solid #b8c4d6; border-radius: 3px; }
+img { border: 1px solid #d5dbe5; margin: 8px 0; max-width: 100%; }
+.note { background: #fff8e6; border-left: 4px solid #f0b429; padding: 6px 10px; }
+dt { font-weight: bold; margin-top: 10px; color: #1f4e79; }
+dd { margin: 3px 0 0 18px; }
+.nav { margin-top: 26px; padding-top: 8px; border-top: 1px solid #d5dbe5; font-size: 9pt; color: #5b6778; }
+a { color: #1f6fb5; }

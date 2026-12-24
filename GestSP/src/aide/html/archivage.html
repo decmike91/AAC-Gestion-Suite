@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><title>Archivage PC → SharePoint</title><link rel="stylesheet" href="aide.css"></head><body><table class="top" width="100%" cellpadding="8" cellspacing="0" bgcolor="#1f4e79"><tr><td style="border:none"><font color="#ffffff"><b>GestSP</b></font> &nbsp; <font color="#c9dcef">Gestion documentaire SharePoint &middot; version 3.0.0</font></td></tr></table><div class="page"><h1>Archivage PC → SharePoint</h1>
+<img src="images/archivage.png" alt="Archivage">
+<ol><li>Choisir le <b>dossier du PC</b> et le <b>dossier SharePoint</b> de destination.</li>
+<li>Choisir le <b>classement</b> : modèle de chemin avec des variables.</li>
+<li>Choisir quoi faire si un fichier du même nom existe, et après l'envoi.</li>
+<li><b>🔎 Analyser (simulation)</b> : rien n'est envoyé ; le tableau montre pour chaque fichier l'action prévue.</li>
+<li><b>⤒ Archiver</b> : les dossiers manquants sont créés, les fichiers envoyés (par morceaux au-delà de 50 Mo) et les indicateurs choisis posés. Un rapport CSV est enregistré.</li></ol>
+<h2>Variables de classement</h2>
+<table><tr><th>Variable</th><th>Valeur</th></tr>
+<tr><td><code>{arborescence}</code></td><td>sous-dossiers d'origine</td></tr>
+<tr><td><code>{annee}</code>, <code>{annee-1}</code>, <code>{mois}</code>, <code>{mois_nom}</code>, <code>{annee_mois}</code></td><td>date de modification du fichier</td></tr>
+<tr><td><code>{type}</code></td><td>PDF, Texte, Tableur… (<i>Paramètres › Archivage</i>)</td></tr>
+<tr><td><code>{extension}</code>, <code>{dossier_source}</code>, <code>{projet}</code>, <code>{utilisateur}</code></td><td>extension, nom du dossier du PC, projet saisi, votre nom</td></tr></table>
+<p>Exemple : <code>{annee}/{type}</code> range <i>rapport.docx</i> modifié en 2026 dans <code>2026/Texte</code>.</p>
+<h2>Si le fichier existe</h2>
+<ul><li><b>ignorer les fichiers identiques, renommer les autres</b> (par défaut) : même nom et même taille → ignoré ; sinon envoyé sous « nom (2) ».</li>
+<li><b>remplacer</b> : nouvelle version du document.</li><li><b>toujours renommer</b> ou <b>ignorer</b>.</li></ul>
+<p>Les fichiers temporaires (<code>~$*</code>, <code>*.tmp</code>, <code>Thumbs.db</code>…) sont exclus. Les chemins trop longs pour SharePoint sont signalés avant l'envoi. Après l'envoi, les fichiers du PC peuvent être déplacés dans « _Archivé vers SharePoint » ou mis à la corbeille Windows.</p><div class="nav"><a href="diffusion.html">&larr; Diffusion</a> &nbsp;|&nbsp; <a href="index.html">Sommaire</a> &nbsp;|&nbsp; <a href="structure.html">Structure d'archivage &rarr;</a></div></div></body></html>

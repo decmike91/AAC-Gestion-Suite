@@ -1,0 +1,71 @@
+{
+  "name": "gestsp",
+  "productName": "GestSP",
+  "version": "3.0.0",
+  "description": "GestSP : gestion documentaire du SharePoint CEA Collab (aaccea.cea.fr) — explorateur, indicateurs, archivage PC → SharePoint, droits, diffusion, suivi",
+  "main": "src/main/main.js",
+  "author": {
+    "name": "decmike91",
+    "url": "https://github.com/decmike91"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "demo": "electron . --demo",
+    "test": "node test/test_core.js && node test/test_sp.js && node test/test_service.js && node test/test_maj.js && node test/test_aide.js && node test/test_installation_windows.js",
+    "test:ui": "xvfb-run -a -s \"-screen 0 1600x1000x24\" node test/ui_smoke.js",
+    "aide": "node tools/build_aide.js",
+    "lint": "eslint .",
+    "build:win": "electron-builder --win dir --x64 --publish never"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "electron": "45.6.0",
+    "electron-builder": "^26.0.12",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "playwright-core": "^1.65.2"
+  },
+  "build": {
+    "appId": "fr.decmike91.gestsp",
+    "productName": "GestSP",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!src/**/*.md",
+      "!src/aide/images/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "executableName": "GestSP",
+    "copyright": "© 2026 decmike91",
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "compression": "maximum"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/decmike91/AAC-Gestion-Suite.git",
+    "directory": "GestSP"
+  },
+  "gestsp": {
+    "electron": "45.6.0",
+    "note": "Version du moteur Electron : une mise à jour par app.asar n'est acceptée que si elle est identique à celle installée."
+  }
+}

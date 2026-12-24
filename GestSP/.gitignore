@@ -1,0 +1,8 @@
+node_modules/
+dist/
+package/
+maj/
+*.zip
+*.sha256
+*.sig
+tmp/

@@ -7,7 +7,7 @@ const globals = require('globals');
 const PARTAGES = ['api', 'App', 'UI', 'Data', 'Adh', '$', '$$', 'esc', 'fichePersonne', 'exporterSaison', 'repriseClasseur'];
 
 module.exports = [
-  { ignores: ['node_modules/**', 'dist/**', 'package/**'] },
+  { ignores: ['node_modules/**', 'dist/**', 'package/**', 'GestSP/**'] },   // GestSP : application distincte, avec sa propre analyse (GestSP/eslint.config.js)
   js.configs.recommended,
   {
     rules: {

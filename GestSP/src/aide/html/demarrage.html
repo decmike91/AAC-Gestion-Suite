@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><title>Installation et connexion</title><link rel="stylesheet" href="aide.css"></head><body><table class="top" width="100%" cellpadding="8" cellspacing="0" bgcolor="#1f4e79"><tr><td style="border:none"><font color="#ffffff"><b>GestSP</b></font> &nbsp; <font color="#c9dcef">Gestion documentaire SharePoint &middot; version 3.0.0</font></td></tr></table><div class="page"><h1>Installation et connexion</h1>
+<h2>Installation</h2>
+<ol>
+<li>Télécharger <code>GestSP-x.y.z-windows-x64.zip</code> (releases du dépôt GitHub <b>AAC-Gestion-Suite</b>) dans un dossier, par exemple <code>C:\Outils\GestSP</code>. Si l'antivirus est strict, excluez d'abord ce dossier.</li>
+<li>Décompresser le zip sur place, puis lancer <code>GestSP\GestSP.exe</code>.</li>
+<li><i>Paramètres › Données › Raccourci sur le Bureau</i> crée le raccourci.</li>
+</ol>
+<p>Les réglages sont rangés dans <code>GestSP_donnees</code>, à côté du programme (ou dans votre profil Windows si le dossier du programme est protégé).</p>
+<h2>Se connecter</h2>
+<img src="images/connexion.png" alt="Fenêtre de connexion">
+<ol>
+<li><b>Adresse du site</b> : <code>https://aaccea.cea.fr</code> ou l'adresse d'un sous-site. Une adresse de page complète est acceptée : GestSP en garde la racine.</li>
+<li><b>Identifiant et mot de passe</b> : votre compte <b>I2I Partenaires</b>.</li>
+<li><b>Mémoriser le mot de passe</b> : il est chiffré par Windows (DPAPI) et GestSP se connecte seul au démarrage.</li>
+</ol>
+<p>GestSP essaie le service d'authentification du site, puis le formulaire de la page de connexion (réglage : <i>Paramètres › Connexion › Méthode</i>). Si la session expire, il se reconnecte sans rien demander.</p>
+<h2>Connexion par la page du site</h2>
+<p>Le bouton <b>Se connecter par la page du site…</b> ouvre la vraie page de connexion du CEA Collab dans une fenêtre GestSP. Dès que vous êtes connecté, la fenêtre se ferme et GestSP utilise la même session. Cochez « Rester connecté » sur la page pour que la connexion soit gardée d'un jour à l'autre.</p>
+<h2>Mode démonstration</h2>
+<p>Le bouton <b>Mode démonstration</b> ouvre un SharePoint simulé sur le poste, avec des documents, des personnes et des groupes d'exemple. Choisissez le compte (Contrôle total, Utilisateur ou Lecteur) pour voir l'effet des profils. Rien n'est envoyé au vrai site.</p>
+<p>Voir aussi : <a href="depannage.html">Dépannage</a>.</p><div class="nav"><a href="nouveautes.html">&larr; Nouveautés de la version 3</a> &nbsp;|&nbsp; <a href="index.html">Sommaire</a> &nbsp;|&nbsp; <a href="profils.html">Profils et droits &rarr;</a></div></div></body></html>

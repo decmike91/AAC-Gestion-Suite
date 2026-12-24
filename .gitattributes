@@ -2,3 +2,4 @@
 src/aide/** linguist-documentation
 *.ico binary
 *.png binary
+GestSP/src/aide/** linguist-documentation

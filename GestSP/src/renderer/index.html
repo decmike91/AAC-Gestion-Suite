@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; img-src 'self' app: data: blob:; frame-src 'self' app: blob: data:; object-src 'self' blob: data:; style-src 'self' 'unsafe-inline' app:; script-src 'self' app:">
+<title>GestSP</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="logo"><img src="img/icon.png" alt="">GestSP</div>
+    <div class="site" id="site">Non connecté</div>
+    <div class="who" id="who"></div>
+    <button class="tb" id="b-refresh" title="Actualiser (F5)">⟳</button>
+    <button class="tb" id="b-help" title="Aide (F1)">?</button>
+  </header>
+  <nav id="nav">
+    <button data-v="explorateur"><span class="i">🗂</span>Explorateur</button>
+    <button data-v="recherche"><span class="i">🔍</span>Recherche</button>
+    <button data-v="archivage"><span class="i">📥</span>Archivage</button>
+    <button data-v="suivi"><span class="i">📋</span>Table de suivi</button>
+    <button data-v="validation"><span class="i">✔</span>Validation<span class="count hidden" id="n-valid"></span></button>
+    <button data-v="droits"><span class="i">🔐</span>Droits</button>
+    <button data-v="tableau"><span class="i">📊</span>Tableau de bord</button>
+    <button data-v="journal"><span class="i">🕘</span>Journal</button>
+    <div class="sep"></div>
+    <button data-v="parametres"><span class="i">⚙</span>Paramètres</button>
+    <button data-v="aide"><span class="i">❓</span>Aide</button>
+  </nav>
+  <main id="main"></main>
+  <footer id="status"><div class="msg" id="msg">Prêt.</div><div id="tasks" style="display:flex;gap:14px"></div><span id="ver"></span></footer>
+</div>
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script src="js/dialogs.js"></script>
+<script src="js/explorateur.js"></script>
+<script src="js/recherche.js"></script>
+<script src="js/archivage.js"></script>
+<script src="js/suivi.js"></script>
+<script src="js/validation.js"></script>
+<script src="js/droits.js"></script>
+<script src="js/tableau.js"></script>
+<script src="js/journal.js"></script>
+<script src="js/parametres.js"></script>
+<script src="js/aide.js"></script>
+<script src="js/start.js"></script>
+</body>
+</html>

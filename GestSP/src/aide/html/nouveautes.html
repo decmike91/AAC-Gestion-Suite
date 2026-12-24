@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><title>Nouveautés de la version 3</title><link rel="stylesheet" href="aide.css"></head><body><table class="top" width="100%" cellpadding="8" cellspacing="0" bgcolor="#1f4e79"><tr><td style="border:none"><font color="#ffffff"><b>GestSP</b></font> &nbsp; <font color="#c9dcef">Gestion documentaire SharePoint &middot; version 3.0.0</font></td></tr></table><div class="page"><h1>Nouveautés de la version 3</h1>
+<p>GestSP 3 est l'évolution de GestSP 2 (Python / Qt) vers le moteur <b>Electron</b>, sur le même principe que <b>SPRE Terrain</b> et <b>CNC Studio</b>.</p>
+<h2>Installation et mises à jour</h2>
+<ul>
+<li><code>GestSP.exe</code> est le programme Electron <b>officiel, non modifié</b> : le même fichier à chaque version (et le même que SPRE Terrain et CNC Studio). Une fois autorisé par l'antivirus, il le reste.</li>
+<li>Tout GestSP est dans <code>resources\app.asar</code>, seul fichier remplacé par les <a href="mise_a_jour.html">mises à jour</a> faites depuis l'application (signature Ed25519 vérifiée, retour automatique à l'ancienne version si la nouvelle ne démarre pas).</li>
+<li>Plus besoin de Python ni de compilation sur le poste : on décompresse le zip et on lance <code>GestSP.exe</code>.</li>
+</ul>
+<h2>Réseau et connexion</h2>
+<ul>
+<li>GestSP utilise la pile réseau de Windows (comme le navigateur) : <b>proxy et certificats de l'entreprise</b> sont pris en compte sans réglage.</li>
+<li>Nouvelle méthode : <b>connexion par la page du site</b>, dans une fenêtre GestSP (utile si la connexion directe est refusée ; « Rester connecté » évite de la refaire).</li>
+<li>Le mot de passe mémorisé est chiffré par Windows (DPAPI).</li>
+</ul>
+<h2>Fonctions</h2>
+<p>Toutes les fonctions de la version 2 sont reprises : explorateur avec aperçu (PDF, images, texte), glisser-déposer depuis l'Explorateur Windows, indicateurs avec suggestions et apprentissage, dépôt dans plusieurs dossiers, archivage PC → SharePoint avec simulation et rapport, structure d'archivage, effacer et réarchiver (indicateurs et relecteurs conservés), tout télécharger, versions et extraction, diffusion (brouillon Outlook avec liens ou pièces jointes), validation, conservation, alertes, tableau de bord, table de suivi (export Excel), droits (personnes, groupes, autorisations propres), réglages et journal partagés sur le site, mode démonstration.</p><div class="nav"><a href="index.html">&larr; Bienvenue dans GestSP</a> &nbsp;|&nbsp; <a href="index.html">Sommaire</a> &nbsp;|&nbsp; <a href="demarrage.html">Installation et connexion &rarr;</a></div></div></body></html>

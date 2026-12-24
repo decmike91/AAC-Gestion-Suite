@@ -1,0 +1,21 @@
+'use strict';
+/* Aide : pages, liens, captures, une page par vue (F1), aide intégrée et fichier GestSP.chm à jour */
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { PAGES, TOC, VUES, VERSION } = require('../src/aide/contenu');
+const B = require('../tools/build_aide');
+let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+const AIDE = path.join(__dirname, '..', 'src', 'aide');
+ok(PAGES.length >= 20 && new Set(PAGES.map(p => p[0])).size === PAGES.length, `${PAGES.length} pages, noms uniques`);
+const bad = B.verifier(); ok(!bad.length, 'liens et captures de l\'aide : ' + (bad.join(', ') || 'complets'));
+ok(TOC.every(([, f]) => f.every(x => PAGES.some(p => p[0] === x))), 'sommaire cohérent');
+const vues = fs.readFileSync(path.join(__dirname, '..', 'src', 'renderer', 'index.html'), 'utf8').match(/data-v="(\w+)"/g).map(x => x.slice(8, -1));
+ok(vues.every(v => VUES[v]) && VUES.connexion, 'une page d\'aide pour chaque vue (touche F1)');
+ok(B.cp1252('é€’…ω').equals(Buffer.from([0xe9, 0x80, 0x92, 0x85, ...Buffer.from('&#969;')])), 'conversion Windows-1252 pour le .chm');
+const html = path.join(AIDE, 'html');
+ok(PAGES.every(([f]) => fs.existsSync(path.join(html, f))) && fs.existsSync(path.join(html, 'toc.json')), 'aide intégrée générée (npm run aide)');
+ok(JSON.parse(fs.readFileSync(path.join(html, 'toc.json'))).version === VERSION, 'aide intégrée à la version du programme');
+const chm = path.join(AIDE, 'GestSP.chm');
+ok(fs.existsSync(chm) && fs.readFileSync(chm).subarray(0, 4).toString() === 'ITSF', 'fichier GestSP.chm présent');
+const src = fs.statSync(path.join(AIDE, 'contenu.js')).mtimeMs;
+ok(fs.statSync(chm).mtimeMs >= src - 1000 || process.env.CI, 'GestSP.chm recompilé après la dernière modification du contenu (npm run aide)');
+console.log(`✓ ${n} vérifications réussies (aide)`);
