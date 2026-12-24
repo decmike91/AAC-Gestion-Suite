@@ -1,4 +1,4 @@
-# AAC Gestion 1.0.0
+# AAC Gestion 1.1.0
 
 Application Electron portable pour Windows : gestion des adhésions de l'Association artistique et culturelle du CEA Saclay. Elle remplace le classeur `HelloAsso_Interface_Excel.xlsm` (macros VBA) et reprend le même principe que SPRE Terrain : programme Electron officiel non modifié, code dans `resources\app.asar`, données à côté du programme, mises à jour signées.
 
@@ -8,8 +8,12 @@ Application Electron portable pour Windows : gestion des adhésions de l'Associa
 - **Justificatifs de paiement** téléchargés en PDF dans `AAC_Gestion_donnees\justificatifs\<saison>\` (`date_NOM_Prénom_commande.pdf`), ouverts d'un clic depuis la commande ou la fiche de l'adhérent.
 - **Adhérents** : une ligne par personne avec son statut (ouvrant-droit, ayant-droit, extérieur), sa catégorie (moins de 18 ans, conjoint…), l'ouvrant-droit de rattachement, ses coordonnées, le payeur et ses sections. Recherche, filtres, PDF de la liste, suivi par l'association (carte remise, certificat, remarque) conservé d'un import à l'autre.
 - **Sections** : inscrits par section et par statut, montants, liste d'émargement en PDF.
-- **Export Excel** : onglets `Adhesions`, `Personnes` (une colonne X par section), `Sections`, `Synthese`.
+- **Export Excel** : onglets `Adhesions` (montant ventilé adhésions / sections / dons), `Personnes` (colonnes choisies), `Sections`, `Synthese`, `Mois` (sommes par mois), `Dons`.
 - **Toutes les saisons dans la même base** (sélecteur en haut de l'écran) : plus d'onglets à archiver.
+- **Statistiques** (1.1.0) : sommes versées par mois (graphique empilé adhésions / sections / dons et tableau), répartition par section (inscrits par statut ou montants), adhérents par statut, liste des dons ; sur toute la saison ou une période de mois ; PDF.
+- **Dons distingués des adhésions** (1.1.0) : un tarif HelloAsso « Donation » (ou « Don… », « Soutien… ») n'est pas un adhérent ; son montant est séparé partout (commandes, statistiques, export). Les commandes remboursées, refusées ou annulées sont exclues des sommes versées.
+- **Sélection par mois** (1.1.0) : filtre par mois dans Adhérents et Commandes, période de mois pour les statistiques et l'export Excel.
+- **Colonnes au choix** (1.1.0) : Configuration → Colonnes, pour la liste des adhérents (écran et PDF) et l'onglet Personnes de l'export (cocher, ordonner avec ↑ ↓).
 
 Corrections par rapport à l'interface Excel :
 - l'erreur **HTTP 401** pendant les imports longs : le jeton HelloAsso est renouvelé avant son expiration et après un refus 401 ;

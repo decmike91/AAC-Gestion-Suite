@@ -94,7 +94,65 @@
     });
     commande.detail = lignes.join('\n');
     commande.nb_personnes = personnes.length;
+    const v = { adhesions: 0, sections: 0, dons: 0, autres: 0, dons_detail: [] };
+    for (const it of items) {
+      const m = euros(it.amount) || 0, opts = (Array.isArray(it.options) ? it.options : []).reduce((t, o) => t + (euros(o.amount) || 0), 0);
+      if (estAdhesion(it, order) && !estDon(it.name, it.type)) { v.adhesions += m; v.sections += opts; }
+      else if (estDon(it.name, it.type)) { v.dons += m + opts; v.dons_detail.push({ libelle: txt(it.name) || 'Don', montant: arrondi(m + opts) }); }
+      else v.autres += m + opts;
+    }
+    commande.ventilation = arrondirV(v);
+    commande.mois = txt(order.date).slice(0, 7);
     return { commande, personnes, inscriptions };
+  }
+
+  /* Don : type HelloAsso « Donation », ou libellé « Don… », « Soutien… » */
+  function estDon(nom, type) { return txt(type).toUpperCase() === 'DONATION' || /^(don\b|dons\b|soutien)/i.test(sansAccent(txt(nom)).trim()); }
+  const arrondi = x => Math.round((+x || 0) * 100) / 100;
+  function arrondirV(v) { for (const k of ['adhesions', 'sections', 'dons', 'autres']) v[k] = arrondi(v[k]); v.total = arrondi(v.adhesions + v.sections + v.dons + v.autres); return v; }
+
+  /* Ventilation d'une commande : enregistrée à l'import, sinon recalculée depuis le détail
+     (« 1x Tarif - 10,00 € » puis les options du tarif) — utile pour les données importées avant la 1.1.0 */
+  function ventilation(c) {
+    if (c.ventilation) return c.ventilation;
+    const v = { adhesions: 0, sections: 0, dons: 0, autres: 0, dons_detail: [] };
+    let cur = null;
+    for (const l of txt(c.detail).split(/\r?\n/).map(x => x.trim()).filter(Boolean)) {
+      const m = /^(.*?)\s+-\s+([\d\s.,]+)\s*€\s*$/.exec(l);
+      const lib = (m ? m[1] : l).trim(), val = m ? +m[2].replace(/\s/g, '').replace(',', '.') : 0;
+      const q = /^(\d+)x(?:\s+(.*))?$/.exec(lib);
+      if (q) {
+        const nom = (q[2] || '').trim();
+        cur = estDon(nom) ? 'dons' : /^test$/i.test(nom) ? 'autres' : 'adhesions';
+        v[cur] += val; if (cur === 'dons') v.dons_detail.push({ libelle: nom, montant: val });
+      } else v[cur === 'dons' ? 'dons' : 'sections'] += val;
+    }
+    return arrondirV(v);
+  }
+  const moisDe = c => c.mois || txt(c.date).slice(0, 7);
+  const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  function libMois(m, court) { const x = /^(\d{4})-(\d{2})$/.exec(txt(m)); if (!x) return txt(m); return (court ? MOIS_COURT : MOIS)[+x[2] - 1] + ' ' + x[1]; }
+  /* Commande remboursée, refusée ou annulée : rien n'a été versé */
+  const nonVersee = c => /rembours|refus|annul|contest/i.test(txt(c.etat)) && !/valid/i.test(txt(c.etat));
+  /* Sommes versées par mois (mois de la commande), adhésions / sections / dons séparés ; commandes non versées à part */
+  function parMois(commandes, personnes = []) {
+    const M = {};
+    for (const c of commandes) {
+      const k = moisDe(c); if (!k) continue;
+      const o = M[k] || (M[k] = { mois: k, commandes: 0, personnes: 0, adhesions: 0, sections: 0, dons: 0, autres: 0, total: 0, donateurs: 0, non_versees: 0 });
+      if (nonVersee(c)) { o.non_versees++; continue; }
+      const v = ventilation(c);
+      o.commandes++; o.adhesions += v.adhesions; o.sections += v.sections; o.dons += v.dons; o.autres += v.autres; if (v.dons > 0) o.donateurs++;
+    }
+    for (const p of personnes) { const c = commandes.find(x => x.id === p.commande_id); if (c && !nonVersee(c) && M[moisDe(c)]) M[moisDe(c)].personnes++; }
+    return Object.values(M).map(arrondirV).sort((a, b) => a.mois.localeCompare(b.mois));
+  }
+  /* Filtre de période sur les mois (AAAA-MM, bornes incluses, vides = sans limite) */
+  const dansPeriode = (mois, debut, fin) => (!debut || mois >= debut) && (!fin || mois <= fin);
+  function filtrerPeriode({ commandes, personnes, inscriptions }, debut, fin) {
+    const C = commandes.filter(c => dansPeriode(moisDe(c), debut, fin)), ids = new Set(C.map(c => c.id));
+    return { commandes: C, personnes: personnes.filter(p => ids.has(p.commande_id)), inscriptions: inscriptions.filter(i => ids.has(i.commande_id)) };
   }
 
   /* Ancien classeur Excel (onglet Adhesions de l'interface VBA) : la colonne detail_commande est relue
@@ -118,7 +176,7 @@
       if (q) {
         // tarif dont HelloAsso n'a pas renvoyé le nom (« 1x  - 10,00 € ») : adhésion payée, gardée comme personne « Autre »
         const tarif = (q[2] || '').trim() || '(tarif sans nom sur HelloAsso)';
-        if (/^don\b|^test$/i.test(tarif)) { cur = null; continue; }
+        if (estDon(tarif) || /^test$/i.test(tarif)) { cur = null; continue; }
         const st = statut(tarif), n = personnes.length;
         const premier = st === 'Ouvrant-droit' || (n === 0 && st !== 'Ayant-droit');
         cur = {
@@ -135,6 +193,8 @@
       }
     }
     commande.nb_personnes = personnes.length;
+    commande.ventilation = ventilation(commande);
+    commande.mois = moisDe(commande);
     return { commande, personnes, inscriptions };
   }
   /* Tableau [en-têtes, lignes…] → objets (clés = en-têtes en minuscules) */
@@ -162,33 +222,85 @@
     return L;
   }
 
+  /* Colonnes disponibles pour une personne. g : groupe ; « champs » et « sections » s'étendent en plusieurs colonnes.
+     ecran : colonne proposée par défaut dans la liste des adhérents. */
+  const total = p => arrondi((+p.montant_adhesion || 0) + (+p.montant_sections || 0));
+  const COLONNES = [
+    { k: 'order_id', l: 'N° de commande', f: (p, c) => num(c.order_id) },
+    { k: 'date', l: 'Date de commande', f: p => dateFr(p.date, true) },
+    { k: 'mois', l: 'Mois', f: (p, c) => libMois(moisDe(c)) },
+    { k: 'saison', l: 'Saison', f: p => p.saison },
+    { k: 'nom', l: 'Nom', f: p => p.nom, ecran: 1 },
+    { k: 'prenom', l: 'Prénom', f: p => p.prenom, ecran: 1 },
+    { k: 'statut', l: 'Statut', f: p => p.statut, ecran: 1 },
+    { k: 'categorie', l: 'Catégorie', f: p => p.categorie, ecran: 1 },
+    { k: 'tarif', l: 'Tarif HelloAsso', f: p => p.tarif },
+    { k: 'ouvrant', l: 'Ouvrant-droit de rattachement', f: p => p.ouvrant, ecran: 1 },
+    { k: 'email', l: 'Email', f: (p, c) => emailDe(p, c), ecran: 1 },
+    { k: 'telephone', l: 'Téléphone', f: p => champ(p, /t[ée]l[ée]phone|portable|mobile/i), ecran: 1 },
+    { k: 'champs', l: 'Tous les champs du formulaire (une colonne par champ)', groupe: 1 },
+    { k: 'payeur_nom', l: 'Payeur : nom', f: (p, c) => c.payeur_nom },
+    { k: 'payeur_prenom', l: 'Payeur : prénom', f: (p, c) => c.payeur_prenom },
+    { k: 'payeur_email', l: 'Payeur : email', f: (p, c) => c.payeur_email },
+    { k: 'payeur_adresse', l: 'Payeur : adresse', f: (p, c) => [c.payeur_adresse, c.payeur_cp, c.payeur_ville].filter(Boolean).join(' ') },
+    { k: 'payeur_societe', l: 'Payeur : société', f: (p, c) => c.payeur_societe },
+    { k: 'sections', l: 'Sections (liste)', f: p => (p.sections || []).join(' ; '), ecran: 1 },
+    { k: 'nb_sections', l: 'Nombre de sections', f: p => (p.sections || []).length },
+    { k: 'montant_adhesion', l: 'Montant adhésion (€)', f: p => p.montant_adhesion },
+    { k: 'montant_sections', l: 'Montant sections (€)', f: p => p.montant_sections },
+    { k: 'montant_total', l: 'Montant total personne (€)', f: p => total(p) },
+    { k: 'dons_commande', l: 'Dons de la commande (€)', f: (p, c) => ventilation(c).dons || '' },
+    { k: 'etat_paiement', l: 'État du paiement', f: p => p.etat_paiement },
+    { k: 'suivi', l: 'Suivi (carte, certificat, remarque)', f: (p, c, a) => [a.carte_remise ? 'carte remise' : '', a.certificat ? 'certificat reçu' : '', a.note || ''].filter(Boolean).join(' · '), ecran: 1 },
+    { k: 'colonnes_sections', l: 'Une colonne par section (X)', groupe: 1 }
+  ];
+  const COLONNES_DEFAUT = { export: COLONNES.filter(c => c.k !== 'mois' && c.k !== 'suivi' && c.k !== 'dons_commande').map(c => c.k), ecran: COLONNES.filter(c => c.ecran).map(c => c.k) };
+  function champ(p, re) { const k = Object.keys(p.champs || {}).find(x => re.test(x)); return k ? p.champs[k] : ''; }
+  function emailDe(p, c) { return champ(p, /e-?mail|courriel/i) || (p.statut !== 'Ayant-droit' ? (c || {}).payeur_email || '' : ''); }
+  /* Colonnes effectives (en-tête + fonction de valeur) d'après une sélection de clés, dans l'ordre choisi */
+  function colonnes(choix, personnes, inscriptions) {
+    const sel = (Array.isArray(choix) && choix.length ? choix : COLONNES_DEFAUT.export).filter(k => COLONNES.some(c => c.k === k));
+    const out = [];
+    for (const k of sel) {
+      const d = COLONNES.find(c => c.k === k);
+      if (k === 'champs') for (const ch of champsConnus(personnes)) out.push({ k: 'champ:' + ch, l: ch, f: p => (p.champs || {})[ch] || '' });
+      else if (k === 'colonnes_sections') for (const s of [...new Set(inscriptions.map(i => i.section))].sort((a, b) => a.localeCompare(b, 'fr'))) out.push({ k: 'sec:' + s, l: 'Section ' + s, f: p => (p.sections || []).includes(s) ? 'X' : '' });
+      else out.push(d);
+    }
+    return out;
+  }
+
   /* Feuilles de l'export Excel (mêmes onglets que l'ancienne interface : Adhesions, Personnes, Sections, Synthese) */
-  function feuillesExport({ saison, commandes, personnes, inscriptions }) {
-    const champs = champsConnus(personnes);
-    const secs = [...new Set(inscriptions.map(i => i.section))].sort((a, b) => a.localeCompare(b, 'fr'));
+  function feuillesExport({ saison, commandes, personnes, inscriptions, colonnes: choix, annotations = {}, periode = '' }) {
     const cmdOf = id => commandes.find(c => c.id === id) || {};
-    const adh = [['order_id', 'date', 'payeur_prenom', 'payeur_nom', 'payeur_email', 'montant_eur', 'etat', 'moyen', 'formulaire', 'nb_personnes', 'detail_commande', 'justificatif_en_ligne', 'justificatif_fichier']]
-      .concat(commandes.map(c => [num(c.order_id), dateFr(c.date, true), c.payeur_prenom, c.payeur_nom, c.payeur_email, c.montant, c.etat, [...new Set((c.paiements || []).map(p => p.moyen))].join(', '),
-        c.formulaire, c.nb_personnes, c.detail, c.recu_url, (c.justificatifs || [])[0] || '']));
-    const pers = [['order_id', 'date_commande', 'saison', 'statut', 'categorie', 'tarif', 'nom', 'prenom', 'ouvrant_droit_rattachement', ...champs,
-      'payeur_nom', 'payeur_prenom', 'payeur_email', 'payeur_adresse', 'payeur_code_postal', 'payeur_ville', 'payeur_telephone_ou_societe',
-      'sections', 'nb_sections', 'montant_adhesion', 'montant_sections', 'montant_total', 'etat_paiement', ...secs.map(s => 'Section ' + s)]]
-      .concat(personnes.map(p => { const c = cmdOf(p.commande_id); return [num(c.order_id), dateFr(p.date, true), p.saison, p.statut, p.categorie, p.tarif, p.nom, p.prenom, p.ouvrant,
-        ...champs.map(k => (p.champs || {})[k] || ''), c.payeur_nom, c.payeur_prenom, c.payeur_email, c.payeur_adresse, c.payeur_cp, c.payeur_ville, c.payeur_societe,
-        (p.sections || []).join(' ; '), (p.sections || []).length, p.montant_adhesion, p.montant_sections, Math.round(((+p.montant_adhesion || 0) + (+p.montant_sections || 0)) * 100) / 100, p.etat_paiement,
-        ...secs.map(s => (p.sections || []).includes(s) ? 'X' : '')]; }));
+    const adh = [['order_id', 'date', 'mois', 'payeur_prenom', 'payeur_nom', 'payeur_email', 'montant_eur', 'dont_adhesions', 'dont_sections', 'dont_dons', 'etat', 'moyen', 'formulaire', 'nb_personnes', 'detail_commande', 'justificatif_en_ligne', 'justificatif_fichier']]
+      .concat(commandes.map(c => { const v = ventilation(c); return [num(c.order_id), dateFr(c.date, true), moisDe(c), c.payeur_prenom, c.payeur_nom, c.payeur_email, c.montant, v.adhesions, v.sections, v.dons, c.etat, [...new Set((c.paiements || []).map(p => p.moyen))].join(', '),
+        c.formulaire, c.nb_personnes, c.detail, c.recu_url, (c.justificatifs || [])[0] || '']; }));
+    const cols = colonnes(choix, personnes, inscriptions);
+    const pers = [cols.map(c => c.l)].concat(personnes.map(p => cols.map(c => { const v = c.f(p, cmdOf(p.commande_id), annotations[p.id] || {}); return v === undefined || v === null ? '' : v; })));
     const ins = [['section', 'nom', 'prenom', 'statut', 'ouvrant_droit_rattachement', 'option_helloasso', 'montant_eur', 'order_id']]
       .concat(inscriptions.slice().sort((a, b) => a.section.localeCompare(b.section, 'fr') || txt(a.nom).localeCompare(txt(b.nom), 'fr'))
         .map(i => { const p = personnes.find(x => x.id === i.personne_id) || {}; return [i.section, i.nom, i.prenom, i.statut, p.ouvrant || '', i.option, i.montant, num(cmdOf(i.commande_id).order_id)]; }));
     const sy = synthese(personnes, inscriptions);
     const syn = [['section', 'inscrits', 'dont ouvrants-droit', 'dont ayants-droit', 'dont extérieurs', 'dont autres', 'montant_eur']]
       .concat(sy.sections.map(s => [s.section, s.inscrits, s['Ouvrant-droit'], s['Ayant-droit'], s['Extérieur'], s['Autre'], s.montant]))
-      .concat([[], ['Adhérents par statut'], ...STATUTS.map(s => [s, sy.statuts[s]]), ['Total', sy.total], [], ['Saison ' + saison]]);
+      .concat([[], ['Adhérents par statut'], ...STATUTS.map(s => [s, sy.statuts[s]]), ['Total', sy.total]]);
+    const M = parMois(commandes, personnes);
+    const tot = k => arrondi(M.reduce((t, m) => t + m[k], 0));
+    syn.push([], ['Sommes versées', 'montant_eur'], ['Adhésions', tot('adhesions')], ['Sections', tot('sections')], ['Dons', tot('dons')], ...(tot('autres') ? [['Autres', tot('autres')]] : []), ['Total', tot('total')], [], ['Saison ' + saison + (periode ? ' · ' + periode : '')]);
+    const mois = [['mois', 'libelle', 'commandes', 'personnes', 'adhesions_eur', 'sections_eur', 'dons_eur', 'autres_eur', 'total_eur', 'donateurs', 'commandes_non_versees']]
+      .concat(M.map(m => [m.mois, libMois(m.mois), m.commandes, m.personnes, m.adhesions, m.sections, m.dons, m.autres, m.total, m.donateurs, m.non_versees]))
+      .concat([['Total', '', tot('commandes'), tot('personnes'), tot('adhesions'), tot('sections'), tot('dons'), tot('autres'), tot('total'), tot('donateurs'), tot('non_versees')],
+        [], ['Commandes remboursées, refusées ou annulées : comptées dans commandes_non_versees, exclues des montants.']]);
+    const dons = [['date', 'order_id', 'donateur', 'email', 'libelle', 'montant_eur']];
+    for (const c of commandes.filter(x => !nonVersee(x))) for (const d of ventilation(c).dons_detail || []) dons.push([dateFr(c.date, true), num(c.order_id), `${txt(c.payeur_nom).toUpperCase()} ${txt(c.payeur_prenom)}`.trim(), c.payeur_email, d.libelle, d.montant]);
     return [
       { name: 'Adhesions', rows: adh, cols: [12, 16, 14, 16, 28, 10, 10, 10, 24, 8, 50, 30, 30] },
-      { name: 'Personnes', rows: pers, cols: pers[0].map(h => Math.min(30, Math.max(10, String(h).length + 2))) },
+      { name: 'Personnes', rows: pers, cols: pers[0].map(h => Math.min(32, Math.max(10, String(h).length + 2))) },
       { name: 'Sections', rows: ins, cols: [18, 18, 16, 14, 26, 30, 10, 12] },
-      { name: 'Synthese', rows: syn, cols: [24, 10, 18, 18, 16, 12, 12] }
+      { name: 'Synthese', rows: syn, cols: [24, 10, 18, 18, 16, 12, 12] },
+      { name: 'Mois', rows: mois, cols: [10, 18, 11, 11, 13, 13, 11, 11, 11, 11] },
+      { name: 'Dons', rows: dons, cols: [16, 12, 26, 28, 30, 12] }
     ];
   }
 
@@ -209,6 +321,7 @@
     return base.replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').replace(/\s+/g, '-').slice(0, 120) + '.pdf';
   }
 
-  const A = { STATUTS, statut, categorie, section, etatPaiement, depuisCommande, depuisLigneExcel, objets, synthese, champsConnus, feuillesExport, dateFr, fmtEuro, saisonDe, bornesSaison, nomJustificatif, euros };
+  const A = { STATUTS, statut, categorie, section, etatPaiement, depuisCommande, depuisLigneExcel, objets, synthese, champsConnus, feuillesExport, dateFr, fmtEuro, saisonDe, bornesSaison, nomJustificatif, euros,
+    estDon, nonVersee, ventilation, parMois, moisDe, libMois, filtrerPeriode, dansPeriode, COLONNES, COLONNES_DEFAUT, colonnes, emailDe };
   if (typeof module !== 'undefined' && module.exports) module.exports = A; else root.Adh = A;
 })(typeof window !== 'undefined' ? window : globalThis);

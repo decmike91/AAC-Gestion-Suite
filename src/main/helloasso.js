@@ -96,7 +96,9 @@ class HelloAsso {
   /* Complète un tarif de la liste avec son détail (bénéficiaire, champs personnalisés, options) si ces données manquent */
   async completer(it) {
     const manque = k => it[k] === undefined || it[k] === null || (Array.isArray(it[k]) && !it[k].length);
-    if (!it.id || !['user', 'customFields', 'options'].some(manque)) return it;
+    // seuls les tarifs d'adhésion ont un bénéficiaire, des champs et des options (pas les dons)
+    const type = String(it.type || '').toUpperCase();
+    if (!it.id || (type && type !== 'MEMBERSHIP') || !['user', 'customFields', 'options'].some(manque)) return it;
     const d = await this.item(it.id);
     if (d) for (const k of ['user', 'customFields', 'options', 'membershipCardUrl', 'ticketUrl', 'state', 'type']) if (manque(k) && d[k] !== undefined) it[k] = d[k];
     return it;

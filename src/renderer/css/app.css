@@ -215,3 +215,25 @@ img,svg,canvas,iframe{max-width:100%}
 .top .saison-sel{width:auto;flex:0 0 auto;max-width:260px;min-height:0}
 .filtres select{width:auto;flex:0 0 auto}
 .filtres .btn{flex:0 0 auto}
+/* ---- graphiques (palette catégorielle validée, ordre fixe) ---- */
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600}
+.chart{display:block;font-family:var(--font)}
+.chart .ch-grid{stroke:#e6e8eb;stroke-width:1}
+.chart .ch-base{stroke:#9aa1ab;stroke-width:1}
+.chart .ch-ax{fill:var(--muted);font-size:12px}
+.chart .ch-lab{fill:var(--ink);font-size:13px}
+.chart .ch-val{fill:var(--ink);font-size:12.5px;font-variant-numeric:tabular-nums}
+.chart [data-tip]:not(.ch-hit):hover{opacity:.82}
+.ch-scroll{overflow-x:auto}
+.ch-leg{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 8px;font-size:13.5px;color:var(--ink)}
+.ch-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.ch-tip{position:fixed;z-index:50;display:none;pointer-events:none;background:#16181d;color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:320px}
+.col-list{display:flex;flex-direction:column;gap:4px;max-height:58vh;overflow:auto;padding-right:6px}
+.col-item{display:flex;align-items:center;gap:8px;background:var(--field);border-radius:10px;padding:4px 8px}
+.col-item label{flex:1;display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px}
+.col-item.off label{color:var(--muted)}
+.col-item .btn.sm{min-width:38px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:1000px){.cols2{grid-template-columns:1fr}}
+.pr svg.chart{max-width:100%}
+.card .tbl-wrap{min-height:0;max-height:none}

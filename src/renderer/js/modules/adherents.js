@@ -10,11 +10,20 @@ App.route('adherents', {
         <input type="search" id="a-q" placeholder="Rechercher un nom, un email, un ouvrant-droit…" value="${esc(prm.q || '')}">
         <select id="a-st"><option value="">Tous les statuts</option>${Adh.STATUTS.map(s => `<option ${prm.st === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
         <select id="a-sec"><option value="">Toutes les sections</option><option value="-" ${prm.sec === '-' ? 'selected' : ''}>Sans section</option>${secs.map(s => `<option ${prm.sec === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>
+        <select id="a-mois">${optsMois(prm.mois)}</select>
         <select id="a-suivi"><option value="">Tout suivi</option><option value="carte" ${prm.suivi === 'carte' ? 'selected' : ''}>Carte non remise</option><option value="certif" ${prm.suivi === 'certif' ? 'selected' : ''}>Certificat manquant</option></select>
         <button class="btn" id="a-pdf">PDF de la liste</button>
       </div>
       <div id="a-res"></div></div>`;
-    const lire = () => ({ q: $('#a-q', v).value, st: $('#a-st', v).value, sec: $('#a-sec', v).value, suivi: $('#a-suivi', v).value });
+    const lire = () => ({ q: $('#a-q', v).value, st: $('#a-st', v).value, sec: $('#a-sec', v).value, mois: $('#a-mois', v).value, suivi: $('#a-suivi', v).value });
+    // colonnes choisies dans Configuration → Colonnes (nom et prénom réunis à l'écran)
+    const choix = (App.config.colonnesEcran || []).length ? App.config.colonnesEcran : Adh.COLONNES_DEFAUT.ecran;
+    const COLS = Adh.colonnes(choix.filter(k => !(k === 'prenom' && choix.includes('nom'))), Data.personnes, Data.inscriptions).map(c => {
+      if (c.k === 'nom') return { l: 'Nom', f: p => `<b>${esc(Data.nom(p))}</b>`, txt: p => Data.nom(p) };
+      if (c.k === 'sections') return { l: c.l.replace(' (liste)', ''), f: p => UI.sections(p.sections), txt: p => (p.sections || []).join(', ') };
+      const val = p => { const x = c.f(p, Data.commande(p.commande_id) || {}, Data.annotations[p.id] || {}); return x === null || x === undefined ? '' : x; };
+      return { l: c.l, f: p => esc(typeof val(p) === 'number' && /€/.test(c.l) ? UI.euro(val(p)) : val(p)), txt: val, n: /€/.test(c.l) };
+    });
     let L = [], cle = null;
     // le tableau n'est redessiné que si un filtre a changé (un « change » au moment du clic ne doit pas effacer la ligne touchée)
     const peindre = (force) => {
@@ -26,26 +35,19 @@ App.route('adherents', {
         if (f.st && p.statut !== f.st) return false;
         if (f.sec === '-' && (p.sections || []).length) return false;
         if (f.sec && f.sec !== '-' && !(p.sections || []).includes(f.sec)) return false;
+        if (f.mois && Data.moisDe(p) !== f.mois) return false;
         const a = Data.annotations[p.id] || {};
         if (f.suivi === 'carte' && a.carte_remise) return false;
         if (f.suivi === 'certif' && a.certificat) return false;
         if (q && !UI.norm([p.nom, p.prenom, p.ouvrant, Data.email(p), Data.telephone(p), p.tarif].join(' ')).includes(q)) return false;
         return true;
       });
-      $('#a-res', v).innerHTML = `<p class="muted">${L.length} personne(s)</p>` + UI.table([
-        { l: 'Nom', f: p => `<b>${esc(Data.nom(p))}</b>` },
-        { l: 'Statut', f: p => `${esc(p.statut)}<div class="small muted">${esc(p.categorie || '')}</div>` },
-        { l: 'Rattaché à', k: 'ouvrant' },
-        { l: 'Email', f: p => esc(Data.email(p)) },
-        { l: 'Téléphone', f: p => esc(Data.telephone(p)) },
-        { l: 'Sections', f: p => UI.sections(p.sections) },
-        { l: 'Suivi', f: p => { const a = Data.annotations[p.id] || {}; return (a.carte_remise ? '🪪 ' : '') + (a.certificat ? '📄 ' : '') + (a.note ? '📝' : ''); } }
-      ], L, { click: true, empty: Data.personnes.length ? 'Aucune personne ne correspond.' : `Aucun adhérent pour la saison ${esc(App.saison)} : lancer un import (Importer).` });
+      $('#a-res', v).innerHTML = `<p class="muted">${L.length} personne(s)</p>` + UI.table(COLS, L, { click: true, empty: Data.personnes.length ? 'Aucune personne ne correspond.' : `Aucun adhérent pour la saison ${esc(App.saison)} : lancer un import (Importer).` });
     };
     $('#a-res', v).onclick = e => { const tr = e.target.closest('tr[data-i]'); if (tr) fichePersonne(L[+tr.dataset.i], () => peindre(true)); };
     ['input', 'change'].forEach(ev => v.addEventListener(ev, e => { if (e.target.closest('.filtres')) peindre(); }));
-    $('#a-pdf', v).onclick = () => UI.pdf(`<h1>Adhérents · saison ${esc(App.saison)}</h1><p class="meta">${L.length} personne(s) · ${esc(UI.dateTime(new Date().toISOString()))}</p>
-      <table><thead><tr><th>Nom</th><th>Statut</th><th>Rattaché à</th><th>Email</th><th>Téléphone</th><th>Sections</th></tr></thead><tbody>${L.map(p => `<tr><td>${esc(Data.nom(p))}</td><td>${esc(p.statut)}</td><td>${esc(p.ouvrant)}</td><td>${esc(Data.email(p))}</td><td>${esc(Data.telephone(p))}</td><td>${esc((p.sections || []).join(', '))}</td></tr>`).join('')}</tbody></table>`,
+    $('#a-pdf', v).onclick = () => UI.pdf(`<h1>Adhérents · saison ${esc(App.saison)}</h1><p class="meta">${L.length} personne(s)${lire().mois ? ' · ' + esc(Adh.libMois(lire().mois)) : ''} · ${esc(UI.dateTime(new Date().toISOString()))}</p>
+      <table><thead><tr>${COLS.map(c => `<th>${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${L.map(p => `<tr>${COLS.map(c => `<td>${esc(c.txt(p))}</td>`).join('')}</tr>`).join('')}</tbody></table>`,
     `Adherents_${App.saison}.pdf`, { landscape: true });
     peindre();
   }

@@ -50,6 +50,8 @@ let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
     await assert.rejects(prod.justificatif('https://exemple.com/recu.pdf', path.join(tmp, 'y.pdf')), /adresse de justificatif inattendue/); n++;
     const rembourse = docs.commandes.find(x => x.order_id === '1007');
     ok(rembourse.etat === 'Remboursé', 'état de paiement traduit (Refunded → Remboursé)');
+    const avecDon = docs.commandes.find(x => x.order_id === '1002');
+    ok(avecDon.ventilation.dons === 5 && avecDon.ventilation.adhesions === 10 && avecDon.ventilation.sections === 10 && avecDon.nb_personnes === 1, 'don HelloAsso (Donation) séparé de l\'adhésion');
   } finally { S.fermer(); }
   console.log(`✓ ${n} vérifications réussies (client HelloAsso)`);
 })().catch(e => { console.error(e); process.exit(1); });

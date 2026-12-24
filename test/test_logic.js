@@ -62,11 +62,34 @@ const eq = (a, b, m) => { assert.deepStrictEqual(a, b, m); n++; };
   ok(stl.inscrits === 5 && stl['Ouvrant-droit'] === 2 && stl['Ayant-droit'] === 3 && stl.montant === 17, 'synthèse par section et par statut');
   ok(sy.total === 5 && sy.statuts['Ayant-droit'] === 3, 'synthèse par statut');
   const F = A.feuillesExport({ saison: '2026-2027', commandes: [r.commande, x.commande], personnes: P, inscriptions: I });
-  eq(F.map(f => f.name), ['Adhesions', 'Personnes', 'Sections', 'Synthese'], 'onglets de l\'export');
+  eq(F.map(f => f.name), ['Adhesions', 'Personnes', 'Sections', 'Synthese', 'Mois', 'Dons'], 'onglets de l\'export');
   const h = F[1].rows[0];
-  ok(h.includes('ouvrant_droit_rattachement') && h.includes('Téléphone') && h.includes('Section STL') && h.includes('Section Piano'), 'Personnes : coordonnées et une colonne par section');
-  const lAna = F[1].rows.find(l => l[6] === 'Lopez' && l[7] === 'Ana');
-  ok(lAna[h.indexOf('Section Piano')] === 'X' && lAna[h.indexOf('Section AMI')] === '' && lAna[h.indexOf('montant_total')] === 20, 'Personnes : sections cochées, montant total');
+  ok(h.includes('Ouvrant-droit de rattachement') && h.includes('Téléphone') && h.includes('Section STL') && h.includes('Section Piano'), 'Personnes : coordonnées et une colonne par section');
+  const lAna = F[1].rows.find(l => l[h.indexOf('Nom')] === 'Lopez' && l[h.indexOf('Prénom')] === 'Ana');
+  ok(lAna[h.indexOf('Section Piano')] === 'X' && lAna[h.indexOf('Section AMI')] === '' && lAna[h.indexOf('Montant total personne (€)')] === 20, 'Personnes : sections cochées, montant total');
+  const Fc = A.feuillesExport({ saison: 's', commandes: [r.commande], personnes: r.personnes, inscriptions: r.inscriptions, colonnes: ['prenom', 'nom', 'champs', 'suivi', 'inconnue'], annotations: { [ana.id]: { carte_remise: true } } });
+  eq(Fc[1].rows[0], ['Prénom', 'Nom', 'Téléphone', 'Suivi (carte, certificat, remarque)'], 'Personnes : colonnes choisies, dans l\'ordre choisi, clé inconnue ignorée');
+  ok(Fc[1].rows.some(l => l[0] === 'Ana' && l[3] === 'carte remise'), 'Personnes : suivi exporté');
+  ok(A.COLONNES_DEFAUT.ecran.includes('email') && !A.COLONNES_DEFAUT.export.includes('suivi'), 'colonnes par défaut (écran et export)');
+
+  // ---- dons distingués des adhésions, sommes par mois
+  const v = A.ventilation(r.commande);
+  ok(v.adhesions === 15 && v.sections === 11 && v.dons === 14 && v.total === 40 && v.dons_detail[0].libelle === 'Don', 'commande HelloAsso : adhésions, sections et dons séparés');
+  ok(A.estDon('Don, Soutient à l\'association') && A.estDon('', 'Donation') && !A.estDon('Adhésion Ouvrant-Droit CEA'), 'reconnaissance des dons');
+  const xd = A.depuisLigneExcel({ order_id: 9, order_date: '2026-02-03', payer_last_name: 'Z', detail_commande: '1x Adhésion Ouvrant-Droit CEA - 10,00 €\nSTL- CEA - 5,00 €\n1x Don, Soutient à l\'association - 3,00 €' }, 's');
+  ok(xd.personnes.length === 1 && xd.commande.ventilation.dons === 3 && xd.commande.ventilation.adhesions === 10 && xd.commande.ventilation.sections === 5, 'ancien classeur : don séparé, pas compté comme adhérent');
+  const ancien = { detail: '1x Adhésion Ouvrant-Droit CEA - 10,00 €\nPiano- CEA - 5,00 €\n1x Don - 2,00 €', date: '2026-01-05' };
+  ok(A.ventilation(ancien).dons === 2 && A.ventilation(ancien).sections === 5 && A.moisDe(ancien) === '2026-01', 'ventilation recalculée pour les données importées avant la 1.1.0');
+  const M = A.parMois([r.commande, x.commande, xd.commande], P);
+  eq(M.map(m => m.mois), ['2025-12', '2026-02', '2026-09'], 'mois triés');
+  ok(M[2].adhesions === 15 && M[2].dons === 14 && M[2].personnes === 2 && M[2].donateurs === 1, 'sommes du mois de septembre');
+  const remb = Object.assign({}, r.commande, { id: 'CR', etat: 'Remboursé' });
+  const Mr = A.parMois([r.commande, remb], P);
+  ok(Mr[0].total === 40 && Mr[0].commandes === 1 && Mr[0].non_versees === 1 && A.nonVersee(remb) && !A.nonVersee(r.commande), 'commande remboursée exclue des sommes versées');
+  ok(A.libMois('2026-09') === 'septembre 2026' && A.libMois('2026-02', true) === 'févr. 2026' && A.libMois('2026-10', true) === 'oct. 2026', 'libellés de mois');
+  const fp = A.filtrerPeriode({ commandes: [r.commande, x.commande], personnes: P, inscriptions: I }, '2026-01', '2026-12');
+  ok(fp.commandes.length === 1 && fp.personnes.length === 2 && fp.inscriptions.length === 3, 'filtre de période par mois');
+  ok(F[4].rows.some(l => l[0] === 'Total') && F[5].rows.length === 2, 'onglets Mois (avec total) et Dons');
   ok(F[0].rows[1][0] === 555 && F[0].rows[1][1] === '10/09/2026 08:00', 'Adhesions : numéro et date lisibles');
   ok(F.every(f => f.rows.every(l => l.every(v => v === null || v === undefined || ['string', 'number'].includes(typeof v)))), 'export : uniquement des valeurs simples');
 

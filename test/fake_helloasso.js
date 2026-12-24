@@ -22,9 +22,10 @@ function commandes(base) {
       { id: 13, name: 'Adhésion Ayant-Droit CEA <18ans', type: 'Membership', amount: 500, quantity: 1 }] });
   // 2 : agent seul avec deux sections, détails déjà présents dans la liste
   L.push({ id: 1002, date: '2026-09-05T12:00:00+02:00', formSlug: 'adhesion-2026-2027', formType: 'Membership', payer: { firstName: 'Paul', lastName: 'Durand', email: 'paul.durand@example.org' },
-    amount: { total: 2000 }, payments: pay(2, 2000),
+    amount: { total: 2500 }, payments: pay(2, 2500),
     items: [{ id: 21, name: 'Adhésion Ouvrant-Droit CEA', type: 'Membership', amount: 1000, user: { firstName: 'Paul', lastName: 'Durand' }, customFields: cf('paul.durand@example.org', '0601020304'),
-      options: [opt('Piano- CEA', 500), opt('Ludothèque - CEA', 500)] }] });
+      options: [opt('Piano- CEA', 500), opt('Ludothèque - CEA', 500)] },
+      { id: 22, name: 'Don à l\'association', type: 'Donation', amount: 500 }] });
   // 3 à 7 : extérieurs et agents (pages suivantes), un paiement remboursé
   for (let k = 3; k <= 7; k++) {
     const ext = k % 2 === 1;

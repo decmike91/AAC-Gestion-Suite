@@ -3,13 +3,13 @@
 App.route('config', {
   title: 'Configuration', live: false,
   async render(v, p) {
-    const tabs = [['ha', 'HelloAsso'], ['saison', 'Saison et justificatifs'], ['maj', 'Mise à jour'], ['poste', 'Poste & journal']];
+    const tabs = [['ha', 'HelloAsso'], ['saison', 'Saison et justificatifs'], ['colonnes', 'Colonnes'], ['maj', 'Mise à jour'], ['poste', 'Poste & journal']];
     const tab = tabs.some(([k]) => k === p.tab) ? p.tab : tabs[0][0];
     if (tab !== p.tab) App.setParams({ tab });
     v.innerHTML = `<div class="wrap"><div class="tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pane"></div></div>`;
     $$('.tabs button', v).forEach(b => b.onclick = () => { App.setParams({ tab: b.dataset.t }); App.render(); });
     const pane = $('#pane', v), cfg = await api.getConfig();
-    ({ ha: cfgHa, saison: cfgSaison, maj: cfgMaj, poste: cfgPoste })[tab](pane, cfg);
+    ({ ha: cfgHa, saison: cfgSaison, colonnes: cfgColonnes, maj: cfgMaj, poste: cfgPoste })[tab](pane, cfg);
   }
 });
 
@@ -64,6 +64,50 @@ async function cfgSaison(pane, cfg) {
     const s = b.dataset.del;
     if (!await UI.confirm(`Supprimer de la base toutes les données de la saison ${esc(s)} (commandes, personnes, sections, suivi) ? Les justificatifs PDF restent sur le disque. Faites d'abord une sauvegarde (Poste & journal) si nécessaire.`, { ok: 'Supprimer la saison', danger: true })) return;
     await api.supprimerSaison(s); UI.toast('Saison supprimée.'); App.render();
+  });
+}
+
+/* Colonnes : choix et ordre des colonnes de la liste des adhérents (écran et PDF) et de l'onglet Personnes de l'export Excel */
+function cfgColonnes(pane, cfg) {
+  const liste = (id, titre, aide, choix, defaut) => {
+    const sel = (choix && choix.length ? choix : defaut).filter(k => Adh.COLONNES.some(c => c.k === k));
+    const ordre = sel.concat(Adh.COLONNES.map(c => c.k).filter(k => !sel.includes(k)));
+    return `<div class="card"><h3>${titre}</h3><p class="muted small" style="margin-top:0">${aide}</p>
+      <div class="bar" style="margin:0 0 8px"><button class="btn sm" data-tout="${id}">Tout cocher</button><button class="btn sm" data-rien="${id}">Tout décocher</button><button class="btn sm" data-defaut="${id}">Par défaut</button></div>
+      <div class="col-list" id="${id}">${ordre.map(k => { const c = Adh.COLONNES.find(x => x.k === k); return `<div class="col-item ${sel.includes(k) ? '' : 'off'}" data-col="${k}">
+        <label><input type="checkbox" ${sel.includes(k) ? 'checked' : ''}> ${esc(c.l)}${c.groupe ? ' <span class="badge b-mut">plusieurs colonnes</span>' : ''}</label>
+        <button class="btn sm" data-up title="Monter">↑</button><button class="btn sm" data-down title="Descendre">↓</button></div>`; }).join('')}</div></div>`;
+  };
+  const dessiner = (c) => {
+    pane.innerHTML = `<div class="cols2">
+      ${liste('co-ecran', 'Liste des adhérents (écran et PDF)', 'Colonnes affichées dans l\'écran Adhérents et dans son PDF. Nom et prénom sont réunis à l\'écran.', c.colonnesEcran, Adh.COLONNES_DEFAUT.ecran)}
+      ${liste('co-export', 'Export Excel · onglet Personnes', 'Colonnes de l\'onglet Personnes, dans cet ordre. « Tous les champs du formulaire » ajoute une colonne par champ HelloAsso (email, téléphone, adresse…) ; « Une colonne par section » ajoute une colonne cochée X par section.', c.colonnesExport, Adh.COLONNES_DEFAUT.export)}
+      </div><div class="bar"><span class="muted small">Les onglets Adhesions, Sections, Synthese, Mois et Dons de l'export gardent toutes leurs colonnes.</span><span class="sp"></span><button class="btn pri" id="co-save">Enregistrer</button></div>`;
+  };
+  dessiner(cfg);
+  const lire = id => $$(`#${id} .col-item`, pane).filter(x => $('input', x).checked).map(x => x.dataset.col);
+  pane.addEventListener('click', e => {
+    const it = e.target.closest('.col-item');
+    if (it && e.target.closest('[data-up]') && it.previousElementSibling) it.parentElement.insertBefore(it, it.previousElementSibling);
+    if (it && e.target.closest('[data-down]') && it.nextElementSibling) it.parentElement.insertBefore(it.nextElementSibling, it);
+    const b = e.target.closest('[data-tout],[data-rien],[data-defaut]');
+    if (b) {
+      const id = b.dataset.tout || b.dataset.rien || b.dataset.defaut;
+      if (b.dataset.defaut) {
+        const k = id === 'co-ecran' ? 'colonnesEcran' : 'colonnesExport', autre = id === 'co-ecran' ? 'colonnesExport' : 'colonnesEcran';
+        const c = { [k]: [], [autre]: lire(autre === 'colonnesEcran' ? 'co-ecran' : 'co-export') };
+        return dessiner(c);
+      }
+      $$(`#${id} input`, pane).forEach(i => { i.checked = !!b.dataset.tout; i.closest('.col-item').classList.toggle('off', !i.checked); });
+    }
+  });
+  pane.addEventListener('change', e => { const it = e.target.closest('.col-item'); if (it) it.classList.toggle('off', !e.target.checked); });
+  pane.addEventListener('click', async e => {
+    if (!e.target.closest('#co-save')) return;
+    const ecran = lire('co-ecran'), exp = lire('co-export');
+    if (!ecran.length || !exp.length) return UI.toast('Gardez au moins une colonne dans chaque liste.', 'bad');
+    App.config = await api.setConfig({ colonnesEcran: ecran, colonnesExport: exp });
+    UI.toast('Colonnes enregistrées.', 'ok');
   });
 }
 

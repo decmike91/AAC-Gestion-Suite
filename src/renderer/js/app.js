@@ -32,7 +32,7 @@ const App = {
   },
 
   aide(page) {
-    const P = { home: 'index', adherents: 'adherents', sections: 'sections', commandes: 'commandes', importer: 'import', config: 'configuration' };
+    const P = { home: 'index', adherents: 'adherents', sections: 'sections', commandes: 'commandes', stats: 'statistiques', importer: 'import', config: 'configuration' };
     page = page || P[(this.cur || {}).name] || 'index';
     const m = UI.modal({ title: 'Aide d\'AAC Gestion', wide: true, body: `<iframe src="app://aide/${page}.html" style="width:100%;height:72vh;border:0;background:#fff"></iframe>`,
       buttons: [{ label: 'Sommaire', onClick: () => { m.el.querySelector('iframe').src = 'app://aide/index.html'; return false; } }, '|', { label: 'Fermer', cls: 'pri' }] });
@@ -48,6 +48,7 @@ const App = {
   setParams(p) { if (this.cur) Object.assign(this.cur.params, p); },
   async render() {
     const r = this.routes[this.cur.name], main = $('#view');
+    if (window.Charts) Charts.masquer();
     main.scrollTop = 0; main.innerHTML = '';
     const v = document.createElement('div'); v.className = 'view-in'; main.appendChild(v);
     const title = typeof r.title === 'function' ? r.title(this.cur.params) : r.title;
@@ -76,6 +77,8 @@ const Data = {
   commande(id) { return this.commandes.find(c => c.id === id); },
   nom(p) { return `${String(p.nom || '').toUpperCase()} ${p.prenom || ''}`.trim() || '(sans nom)'; },
   sections() { return [...new Set(this.inscriptions.map(i => i.section))].sort((a, b) => a.localeCompare(b, 'fr')); },
+  mois() { return [...new Set(this.commandes.map(Adh.moisDe).filter(Boolean))].sort(); },
+  moisDe(p) { return Adh.moisDe(this.commande(p.commande_id) || p); },
   /* coordonnées d'une personne : champs du formulaire, sinon celles du payeur pour l'ouvrant-droit */
   email(p) {
     const k = Object.keys(p.champs || {}).find(x => /e-?mail|courriel/i.test(x));

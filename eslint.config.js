@@ -4,7 +4,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 // objets partagés entre les scripts de l'interface (chargés à la suite dans index.html, sans modules)
-const PARTAGES = ['api', 'App', 'UI', 'Data', 'Adh', '$', '$$', 'esc', 'fichePersonne', 'exporterSaison', 'repriseClasseur'];
+const PARTAGES = ['api', 'App', 'UI', 'Data', 'Adh', '$', '$$', 'esc', 'fichePersonne', 'exporterSaison', 'repriseClasseur', 'Charts', 'choixPeriode', 'optsMois'];
 
 module.exports = [
   { ignores: ['node_modules/**', 'dist/**', 'package/**', 'GestSP/**'] },   // GestSP : application distincte, avec sa propre analyse (GestSP/eslint.config.js)

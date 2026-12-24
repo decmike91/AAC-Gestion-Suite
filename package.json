@@ -1,7 +1,7 @@
 {
   "name": "aac-gestion",
   "productName": "AAC Gestion",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Gestion des adhésions de l'AAC du CEA Saclay : import HelloAsso, justificatifs de paiement, ouvrants-droit / ayants-droit, sections, exports Excel",
   "main": "src/main/main.js",
   "author": {

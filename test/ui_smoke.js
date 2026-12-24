@@ -100,13 +100,53 @@ function classeur() {
     verif((await win.$$('#c-res [data-f]')).length === 7, 'commandes : 7 justificatifs PDF');
     verif(/Remboursé/.test(await win.textContent('#c-res')), 'commande remboursée signalée');
     await shot('09_commandes');
-    await win.click('#b-home'); await win.click('#t-export'); await win.waitForTimeout(2500);
+    verif(/dons 5,00/.test((await win.textContent('#c-res')).replace(/\u202f|\u00a0/g, ' ')), 'commandes : dons séparés des adhésions');
+    await win.selectOption('#c-mois', '2026-10');
+    verif(/5 commande\(s\)/.test(await win.textContent('#c-res')), 'commandes : filtre par mois (octobre : 5)');
+    await win.click('#b-home'); await win.click('#t-export'); await win.waitForSelector('.modal #ex-deb');
+    await win.click('.modal .btn.pri'); await win.waitForTimeout(2500);
     const xl = path.join(OUT, 'AAC_adhesions_2026-2027.xlsx');
     verif(fs.existsSync(xl), 'export Excel enregistré');
     const wb = XLSX.readFile(xl);
-    verif(wb.SheetNames.join() === 'Adhesions,Personnes,Sections,Synthese', 'export : onglets Adhesions, Personnes, Sections, Synthese');
+    verif(wb.SheetNames.join() === 'Adhesions,Personnes,Sections,Synthese,Mois,Dons', 'export : onglets Adhesions, Personnes, Sections, Synthese, Mois, Dons');
     const P = XLSX.utils.sheet_to_json(wb.Sheets.Personnes);
-    verif(P.length === 9 && P.some(r => r.prenom === 'Alex' && r['Téléphone'] === '0655667788' && r['Section STL'] === 'X'), 'export Personnes : coordonnées et sections cochées');
+    verif(P.length === 9 && P.some(r => r['Prénom'] === 'Alex' && r['Téléphone'] === '0655667788' && r['Section STL'] === 'X'), 'export Personnes : coordonnées et sections cochées');
+    verif(XLSX.utils.sheet_to_json(wb.Sheets.Dons).length === 1, 'export : le don figure dans l\'onglet Dons');
+
+    // statistiques : graphiques, période
+    await win.click('#b-home'); await win.click('[data-go=stats]'); await win.waitForSelector('svg.chart');
+    verif((await win.$$('svg.chart')).length === 3, 'statistiques : 3 graphiques');
+    const st = (await win.textContent('.stats')).replace(/\u202f|\u00a0/g, ' ');
+    verif(/5,00 €\s*dons · 1 don/.test(st) && /161,00 €\s*versés · 6 commande\(s\) · 1 remboursée/.test(st), 'statistiques : dons distingués, commande remboursée exclue (' + st.replace(/\s+/g, ' ').slice(0, 160) + ')');
+    await win.hover('svg.chart path[data-tip]'); await win.waitForTimeout(200);
+    const tipTxt = await win.textContent('#ch-tip');
+    verif(/sept\. 2026 · \S+ : .*€/.test(tipTxt), 'info-bulle au survol d\'une barre (' + tipTxt + ')');
+    await shot('09b_statistiques');
+    await win.selectOption('#st-mode', 'montants'); await win.selectOption('#st-deb', '2026-10'); await win.waitForTimeout(300);
+    verif(/4 commande\(s\)/.test(await win.textContent('.stats')), 'statistiques : période d\'octobre');
+    verif(/Biodiversité\s*30,00/.test((await win.textContent('#st-res')).replace(/\u202f|\u00a0/g, ' ')), 'statistiques : répartition par section sans la commande remboursée');
+    await shot('09c_statistiques_octobre');
+    await win.click('#st-pdf'); await win.waitForTimeout(1500);
+    verif(fs.existsSync(path.join(OUT, 'Statistiques_2026-2027.pdf')), 'PDF des statistiques');
+
+    // colonnes choisies : liste des adhérents et export par période
+    await win.click('#b-home'); await win.click('[data-go=config] >> nth=0'); await win.click('.tabs button[data-t=colonnes]'); await win.waitForSelector('#co-export');
+    await win.click('[data-rien=co-export]');
+    for (const k of ['email', 'prenom', 'nom']) await win.check(`#co-export [data-col=${k}] input`);
+    await win.click('#co-export [data-col=nom] [data-up]');
+    await win.uncheck('#co-ecran [data-col=telephone] input');
+    await shot('12_config_colonnes');
+    await win.click('#co-save'); await win.waitForTimeout(300);
+    await win.click('#b-home'); await win.click('[data-go=adherents]'); await win.waitForSelector('#a-res table');
+    verif(!/Téléphone/.test(await win.textContent('#a-res thead')), 'liste des adhérents : colonne Téléphone retirée');
+    await win.selectOption('#a-mois', '2026-09');
+    verif(/4 personne\(s\)/.test(await win.textContent('#a-res')), 'adhérents : filtre par mois (septembre : 4)');
+    await win.click('#b-home'); await win.click('#t-export'); await win.waitForSelector('.modal #ex-deb');
+    await win.selectOption('.modal #ex-deb', '2026-10'); await win.click('.modal .btn.pri'); await win.waitForTimeout(2500);
+    const xl2 = path.join(OUT, 'AAC_adhesions_2026-2027_2026-10_fin.xlsx');
+    verif(fs.existsSync(xl2), 'export d\'une période (nom de fichier avec les mois)');
+    const P2 = XLSX.utils.sheet_to_json(XLSX.readFile(xl2).Sheets.Personnes, { header: 1 });
+    verif(JSON.stringify(P2[0]) === JSON.stringify(['Nom', 'Prénom', 'Email']) && P2.length === 6, 'export Personnes : colonnes choisies et période (' + JSON.stringify(P2[0]) + ', ' + (P2.length - 1) + ' lignes)');
 
     // 6) saison précédente (ancien classeur) via le sélecteur
     await win.selectOption('#s-saison', '2025-2026'); await win.waitForTimeout(400);
@@ -114,7 +154,7 @@ function classeur() {
     await shot('10_saison_precedente');
 
     // 7) configuration et aide
-    await win.click('[data-go=config] >> nth=0'); await win.waitForSelector('#h-test');
+    await win.click('#b-home'); await win.click('[data-go=config] >> nth=0'); await win.click('.tabs button[data-t=ha]'); await win.waitForSelector('#h-test');
     await win.click('#h-test'); await win.waitForSelector('#h-res .alerts');
     verif(/Connexion réussie : 2 formulaire/.test(await win.textContent('#h-res')), 'test de connexion HelloAsso');
     verif(await win.inputValue('[data-k=secret]') === '', 'client_secret jamais affiché');

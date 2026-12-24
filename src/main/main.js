@@ -46,6 +46,8 @@ const DEFAULT_CONFIG = {
   etatsPaiement: '',             // ex. « Authorized » ; vide = tous
   justificatifs: true,           // téléchargement des justificatifs PDF
   dossierJustificatifs: '',      // vide = AAC_Gestion_donnees\justificatifs\<saison>
+  // colonnes choisies (Configuration → Colonnes) ; vides = colonnes par défaut
+  colonnesEcran: [], colonnesExport: [],
   // mise à jour
   majSource: 'github', majDossier: '', majAuto: true,
   pdfDir: ''
@@ -153,11 +155,12 @@ h('annotation:save', (o) => {
   return store.save('annotations', a);
 });
 
-const CONFIG_MODIFIABLE = ['deviceName', 'fullscreen', 'zoom', 'slug', 'clientId', 'secret', 'sandbox', 'saison', 'formSlug', 'dateDebut', 'dateFin', 'etatsPaiement', 'justificatifs', 'dossierJustificatifs', 'majSource', 'majDossier', 'majAuto'];
+const CONFIG_MODIFIABLE = ['colonnesEcran', 'colonnesExport', 'deviceName', 'fullscreen', 'zoom', 'slug', 'clientId', 'secret', 'sandbox', 'saison', 'formSlug', 'dateDebut', 'dateFin', 'etatsPaiement', 'justificatifs', 'dossierJustificatifs', 'majSource', 'majDossier', 'majAuto'];
 function appliquerConfig(patch) {
   patch = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => CONFIG_MODIFIABLE.includes(k)));
   if (patch.saison !== undefined && !/^\d{4}-\d{4}$/.test(String(patch.saison))) throw new Error('saison attendue au format AAAA-AAAA (ex. 2026-2027)');
   for (const k of ['dateDebut', 'dateFin']) if (patch[k] && !/^\d{4}-\d{2}-\d{2}$/.test(patch[k])) throw new Error('date attendue au format AAAA-MM-JJ');
+  for (const k of ['colonnesEcran', 'colonnesExport']) if (patch[k] !== undefined) patch[k] = (Array.isArray(patch[k]) ? patch[k] : []).filter(c => Adh.COLONNES.some(d => d.k === c));
   if (patch.secret !== undefined) { if (patch.secret === '') delete patch.secret; else patch.secret = chiffrer(String(patch.secret).trim()); }
   if (patch.clientId !== undefined) patch.clientId = String(patch.clientId).trim();
   Object.assign(CONFIG, patch); saveConfig();
@@ -304,15 +307,22 @@ h('excel:importerClasseur', ({ onglets = [], reprendreParams = false } = {}) => 
   classeurLu = null; store.flush(); send('data-changed', {});
   return bilan;
 });
-h('excel:exporter', async (saison) => {
-  const docs = { saison, commandes: store.list('commandes', { saison }), personnes: store.list('personnes', { saison }), inscriptions: store.list('inscriptions', { saison }) };
+h('excel:exporter', async (saison, opts = {}) => {
+  const mois = m => /^\d{4}-\d{2}$/.test(String(m || '')) ? m : '';
+  const debut = mois(opts.debut), fin = mois(opts.fin);
+  const base = { commandes: store.list('commandes', { saison }), personnes: store.list('personnes', { saison }), inscriptions: store.list('inscriptions', { saison }) };
+  const docs = Object.assign({ saison }, debut || fin ? Adh.filtrerPeriode(base, debut, fin) : base);
+  docs.annotations = Object.fromEntries(store.list('annotations', { saison }).map(a => [a.id, a]));
+  docs.colonnes = CONFIG.colonnesExport;
+  docs.periode = debut || fin ? `${debut ? Adh.libMois(debut) : 'début'} → ${fin ? Adh.libMois(fin) : 'fin'}` : '';
   docs.commandes.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   docs.personnes.sort((a, b) => String(a.ouvrant).localeCompare(String(b.ouvrant), 'fr') || (a.statut === 'Ouvrant-droit' ? -1 : b.statut === 'Ouvrant-droit' ? 1 : 0));
-  const r = await dialog.showSaveDialog(win, { title: 'Exporter en Excel', defaultPath: path.join(app.getPath('documents'), nomFichier(`AAC_adhesions_${saison}.xlsx`)), filters: [{ name: 'Excel', extensions: ['xlsx'] }] });
+  const suffixe = debut || fin ? `_${debut || 'debut'}_${fin || 'fin'}` : '';
+  const r = await dialog.showSaveDialog(win, { title: 'Exporter en Excel', defaultPath: path.join(app.getPath('documents'), nomFichier(`AAC_adhesions_${saison}${suffixe}.xlsx`)), filters: [{ name: 'Excel', extensions: ['xlsx'] }] });
   if (r.canceled) return null;
   await excelIsole({ op: 'write', file: r.filePath, sheets: Adh.feuillesExport(docs) });
   PRODUITS.add(path.resolve(r.filePath));
-  log('Export Excel : ' + r.filePath);
+  log('Export Excel : ' + r.filePath + (docs.periode ? ' (' + docs.periode + ')' : ''));
   return r.filePath;
 });
 
