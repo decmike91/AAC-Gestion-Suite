@@ -1,0 +1,4 @@
+# Statistiques de langage GitHub : les pages d aide ne sont pas le code de l application
+src/aide/** linguist-documentation
+*.ico binary
+*.png binary

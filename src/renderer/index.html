@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' app:; script-src 'self' app:; style-src 'self' app: 'unsafe-inline'; img-src 'self' app: data:; frame-src app:; connect-src app:">
+<title>AAC Gestion</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button class="ibtn" id="b-back" title="Retour" hidden>←</button>
+    <button class="ibtn" id="b-home" title="Accueil">⌂</button>
+    <div class="ttl"><b id="t-title"><span class="logo-dot"></span>AAC Gestion</b><small id="t-sub">Adhésions · sections · HelloAsso</small></div>
+    <select class="saison-sel" id="s-saison" title="Saison affichée"></select>
+    <button class="ibtn" id="b-aide" title="Aide (F1)">?</button>
+    <button class="ibtn quit" id="b-quit" title="Quitter l'application">⏻</button>
+  </header>
+  <main id="view"></main>
+</div>
+<div id="print-root"></div>
+<div class="toasts" id="toasts"></div>
+<script src="app://shared/adhesions.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+<script src="js/modules/home.js"></script>
+<script src="js/modules/adherents.js"></script>
+<script src="js/modules/sections.js"></script>
+<script src="js/modules/commandes.js"></script>
+<script src="js/modules/importer.js"></script>
+<script src="js/modules/config.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+{
+  "name": "aac-gestion",
+  "productName": "AAC Gestion",
+  "version": "1.0.0",
+  "description": "Gestion des adhésions de l'AAC du CEA Saclay : import HelloAsso, justificatifs de paiement, ouvrants-droit / ayants-droit, sections, exports Excel",
+  "main": "src/main/main.js",
+  "author": {
+    "name": "decmike91",
+    "url": "https://github.com/decmike91"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/test_logic.js && node test/test_helloasso.js && node test/test_maj.js && node test/test_installation_windows.js",
+    "test:ui": "xvfb-run -a -s \"-screen 0 1600x1000x24\" node test/ui_smoke.js",
+    "lint": "eslint .",
+    "build:win": "electron-builder --win dir --x64 --publish never"
+  },
+  "dependencies": {
+    "sql.js": "^1.13.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "electron": "45.6.0",
+    "electron-builder": "^26.0.12",
+    "eslint": "^9.39.5",
+    "globals": "^15.15.0",
+    "playwright-core": "^1.65.2"
+  },
+  "build": {
+    "appId": "fr.aac.gestion",
+    "productName": "AAC Gestion",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!node_modules/sql.js/dist/**",
+      "node_modules/sql.js/dist/sql-wasm.js",
+      "node_modules/sql.js/dist/sql-wasm.wasm",
+      "!node_modules/xlsx/dist/**",
+      "node_modules/xlsx/dist/cpexcel.js",
+      "!node_modules/xlsx/xlsx.mjs",
+      "!node_modules/xlsx/*.png",
+      "!node_modules/xlsx/*.md",
+      "!node_modules/xlsx/types/**",
+      "!node_modules/xlsx/bin/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "executableName": "AAC_Gestion",
+    "copyright": "© 2026 decmike91",
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ],
+    "compression": "maximum"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/decmike91/AAC-Gestion-Suite.git"
+  },
+  "aac": {
+    "electron": "45.6.0",
+    "note": "Version du moteur Electron : une mise à jour par app.asar n'est acceptée que si elle est identique à celle installée."
+  }
+}
