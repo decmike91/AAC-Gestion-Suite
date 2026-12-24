@@ -59,20 +59,23 @@ class Service {
   async loadSite() {
     const c = this.client;
     this.webInfo = await c.webInfo(this.web).catch(() => ({ title: new URL(this.web).host, url: this.web }));
+    if (/^https?:/.test(this.webInfo.url || '')) this.web = this.webInfo.url.replace(/\/+$/, '');   // adresse exacte du site
     await this.sharedLoad();
-    const libs = await c.libraries(this.web);
+    this.libsError = '';
+    let libs = [];
+    try { libs = await c.libraries(this.web); } catch (e) { this.libsError = first(e); }   // accès limité à la racine : les sous-sites restent visibles
     await Promise.all(libs.map(async l => { try { l.rights = await c.rights(l); } catch (e) { l.rights = new C.Rights({ read: true }); } }));
     this.libs = libs;
     this.webRights = await c.webRights(this.web).catch(() => new C.Rights({ read: true }));
   }
   async disconnect() { if (this.client) { this.log('Déconnexion', this.web, ''); await this.client.logout().catch(() => {}); } this.client = null; this.libs = []; this.index.clear(); return this.state(); }
   pf() { return this.shared.values.profile_features || this.s.profile_features || {}; }
-  libState(l) { return { id: l.id, title: l.title, rootUrl: l.rootUrl, itemCount: l.itemCount, rights: l.rights.toJSON(), profile: C.profileOf(l.rights), caps: C.capabilities(l.rights, this.pf()) }; }
+  libState(l) { return { id: l.id, title: l.title, rootUrl: l.rootUrl, webUrl: l.webUrl, itemCount: l.itemCount, rights: l.rights.toJSON(), profile: C.profileOf(l.rights), caps: C.capabilities(l.rights, this.pf()) }; }
   state() {
     if (!this.client) return { connected: false };
     const best = this.libs.reduce((b, l) => (C.PROFILES.indexOf(C.profileOf(l.rights)) > C.PROFILES.indexOf(b) ? C.profileOf(l.rights) : b), C.profileOf(this.webRights || new C.Rights()));
     return { connected: true, demo: this.demo, site: this.web, webTitle: this.webInfo ? this.webInfo.title : '', user: this.client.user, authUsed: this.client.authUsed,
-      libs: this.libs.map(l => this.libState(l)), profile: best, webRights: (this.webRights || new C.Rights()).toJSON(), webCaps: C.capabilities(this.webRights || new C.Rights(), this.pf()),
+      libs: this.libs.map(l => this.libState(l)), libsError: this.libsError || '', profile: best, webRights: (this.webRights || new C.Rights()).toJSON(), webCaps: C.capabilities(this.webRights || new C.Rights(), this.pf()),
       shared: { enabled: this.shared.enabled, error: this.shared.error, keys: Object.keys(this.shared.values) } };
   }
   need() { if (!this.client) throw new SPError('Non connecté : connectez-vous d\'abord au SharePoint.'); return this.client; }
@@ -143,6 +146,38 @@ class Service {
     for (const it of items) { it.meta = {}; for (const k of cols) if (it.fields[k] !== undefined) it.meta[k] = it.fields[k]; it.unique = !!it.fields.HasUniqueRoleAssignments; delete it.fields; }
     items.sort((a, b) => (b.isFolder - a.isFolder) || a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
     return { lib: this.libState(l), folder: folderUrl || l.rootUrl, items, columns: (await this.existingColumns(l)).cols };
+  }
+  /* contenu d'un site : bibliothèques (avec vos droits) et sous-sites — navigation dans tout le CEA Collab */
+  async webContent(webUrl) {
+    const c = this.need(); webUrl = String(webUrl || this.web).replace(/\/+$/, '');
+    let libs = [], error = '';
+    try { libs = await c.libraries(webUrl); } catch (e) { error = first(e); }
+    await Promise.all(libs.map(async l => { try { l.rights = await c.rights(l); } catch (e) { l.rights = new C.Rights({ read: true }); } }));
+    for (const l of libs) { const i = this.libs.findIndex(x => x.id === l.id); if (i >= 0) this.libs[i] = l; else this.libs.push(l); }
+    const webs = await c.subwebs(webUrl);
+    return { url: webUrl, libs: libs.map(l => this.libState(l)), webs, error };
+  }
+  async sitesAccessibles() { const c = this.need(); try { return (await c.searchSites(this.web)).filter(w => w.url.toLowerCase() !== this.web.toLowerCase()); } catch (e) { return []; } }
+  /* diagnostic de la connexion et de la navigation (à copier pour l'assistance) */
+  async diagnostic() {
+    const c = this.need(); const out = [];
+    const step = async (etape, fn) => { const t0 = Date.now(); try { const d = await fn(); out.push({ etape, ok: true, detail: d, ms: Date.now() - t0 }); return true; } catch (e) { out.push({ etape, ok: false, detail: String(e.message || e).replace(/\s+/g, ' ').slice(0, 400), ms: Date.now() - t0 }); return false; } };
+    out.push({ etape: 'Version', ok: true, detail: `GestSP ${this.o.version} · site ${this.web} · méthode ${c.authUsed}` });
+    await step('Utilisateur', async () => { const u = await c.currentUser(this.web); return `${u.title} (${u.login})${u.isSiteAdmin ? ' administrateur' : ''}`; });
+    await step('Site', async () => { const w = await c.webInfo(this.web); return `${w.title} — ${w.url}`; });
+    await step('Droits sur le site', async () => (await c.webRights(this.web)).label());
+    await step('Listes du site (toutes)', async () => { const r = results0(await c.getJson('/_api/web/lists?$select=Title,BaseTemplate,BaseType,Hidden,ItemCount', this.web)); return `${r.length} liste(s) : ` + r.map(l => `${l.Title} [modèle ${l.BaseTemplate}${l.Hidden ? ', masquée' : ''}, ${l.ItemCount} él.]`).join(' · ').slice(0, 1500); });
+    let libs = [];
+    await step('Bibliothèques retenues par GestSP', async () => { libs = await c.libraries(this.web); return libs.map(l => `${l.title} (${l.rootUrl})`).join(' · ') || 'aucune'; });
+    for (const l of libs.slice(0, 4)) {
+      await step(`Droits « ${l.title} »`, async () => (await c.rights(l)).label());
+      await step(`Contenu de « ${l.title} »`, async () => { const it = await c.listFolder(l, l.rootUrl); return `${it.filter(i => i.isFolder).length} dossier(s), ${it.filter(i => !i.isFolder).length} fichier(s) : ` + it.slice(0, 12).map(i => (i.isFolder ? '📁 ' : '') + i.name).join(', '); });
+      await step(`Sous-dossiers de « ${l.title} » (arborescence)`, async () => { const f = await c.subfolders(l, l.rootUrl); return `${f.length} : ` + f.slice(0, 12).map(x => x.name).join(', '); });
+    }
+    await step('Sous-sites', async () => { const w = await c.subwebs(this.web); return `${w.length} : ` + w.map(x => `${x.title} (${x.url})`).join(' · ').slice(0, 1500); });
+    await step('Sites accessibles (recherche)', async () => { const w = await c.searchSites(this.web); return `${w.length} : ` + w.slice(0, 30).map(x => x.url).join(' · ').slice(0, 1500); });
+    this.log('Diagnostic', this.web, out.filter(x => !x.ok).length + ' étape(s) en erreur');
+    return out;
   }
   async tree(libId, folderUrl) { const l = this.lib(libId); return this.need().subfolders(l, folderUrl || l.rootUrl); }
   async createFolder(libId, parent, name) {
@@ -635,6 +670,7 @@ class Service {
     };
   }
 }
+const results0 = d => { d = d && d.d !== undefined ? d.d : d; return d && d.results ? d.results : d; };
 async function countFiles(dir) { let n = 0; for (const e of await fsp.readdir(dir, { withFileTypes: true })) { if (e.isDirectory()) n += await countFiles(path.join(dir, e.name)); else if (e.name !== MANIFEST) n++; } return n; }
 
 module.exports = { Service, Cancelled, MANIFEST, CONFIG_LIST, JOURNAL_LIST };

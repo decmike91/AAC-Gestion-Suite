@@ -25,33 +25,66 @@ const Explorateur = {
   refresh() { this.open(this.libId, this.folder, { keepSel: true, noHist: true }); },
   lib(id) { return App.libInfo(id || this.libId); },
 
-  /* ---------- arborescence ---------- */
+  /* ---------- arborescence : sites › sous-sites › bibliothèques › dossiers ---------- */
   drawTree() {
     const box = $('#ex-tree', this.node); box.innerHTML = '';
-    const node = (lib, f, depth) => {
-      const wrap = el('div'); let kids = null, open = false;
-      const tw = el('span.tw', '▸');
-      const row = el('div.tree-node', { 'data-url': f.url, style: { paddingLeft: 4 + depth * 14 + 'px' } }, tw, depth ? '📁 ' : '📚 ', el('span' + (depth ? '' : '.tree-lib'), f.name));
+    const ligne = (depth, icone, titre, cls = '') => { const tw = el('span.tw', '▸'); const row = el('div.tree-node', { style: { paddingLeft: 4 + depth * 14 + 'px' } }, tw, icone + ' ', el('span' + cls, titre)); return { row, tw }; };
+    /* nœud repliable : charge ses enfants à la première ouverture */
+    const repliable = (row, tw, charger, wrap) => {
+      let kids = null, open = false;
       const toggle = async (force) => {
         open = force === undefined ? !open : force; tw.textContent = open ? '▾' : '▸';
-        if (open && !kids) { kids = el('div'); wrap.append(kids); const sub = await api.svc('tree', lib.id, f.url).catch(() => []); if (!sub.length) tw.textContent = ' '; for (const s of sub) kids.append(node(lib, s, depth + 1)); }
+        if (open && !kids) { kids = el('div'); wrap.append(kids); kids.append(el('div.hint', { style: { paddingLeft: '30px' } }, 'chargement…')); const n = await charger(kids).catch(e => { kids.innerHTML = ''; kids.append(el('div.hint.err', { style: { paddingLeft: '30px' } }, errMsg(e))); return 1; }); if (!n) tw.textContent = ' '; }
         else if (kids) kids.classList.toggle('hidden', !open);
       };
       tw.addEventListener('click', e => { e.stopPropagation(); toggle(); });
-      row.addEventListener('click', () => { this.open(lib.id, f.url); if (!open) toggle(true); });
+      return toggle;
+    };
+    const dossier = (lib, f, depth) => {
+      const racine = f.url === lib.rootUrl;
+      const wrap = el('div'); const { row, tw } = ligne(depth, racine ? '📚' : '📁', f.name, racine ? '.tree-lib' : '');
+      row.dataset.url = f.url; if (racine) row.title = `${lib.title} — ${lib.profile} (${lib.rights.label})`;
+      const toggle = repliable(row, tw, async kids => { const sub = await api.svc('tree', lib.id, f.url); kids.innerHTML = ''; for (const x of sub) kids.append(dossier(lib, x, depth + 1)); return sub.length; }, wrap);
+      row.addEventListener('click', () => { this.open(lib.id, f.url); toggle(true); });
       row.addEventListener('contextmenu', e => { e.preventDefault(); this.menuDossier(e, lib.id, f); });
       this.cible(row, lib.id, f.url);
-      if (!depth && lib.id === App.lib) setTimeout(() => toggle(true), 0);
+      if (lib.id === App.lib) setTimeout(() => toggle(true), 0);
       wrap.append(row); return wrap;
     };
-    for (const l of App.state.libs) box.append(node(l, { name: l.title, url: l.rootUrl }, 0));
-    if (!App.state.libs.length) box.append(el('div.empty', 'Aucune bibliothèque accessible.'));
+    const site = (w, depth, ouvert = false) => {
+      const wrap = el('div'); const { row, tw } = ligne(depth, depth ? '🌐' : '🏢', w.title || w.url, '.tree-lib');
+      row.title = w.url;
+      const toggle = repliable(row, tw, async kids => {
+        const c = await api.svc('webContent', w.url); kids.innerHTML = '';
+        for (const l of c.libs) { const i = App.state.libs.findIndex(x => x.id === l.id); if (i >= 0) App.state.libs[i] = l; else App.state.libs.push(l); kids.append(dossier(l, { name: l.title, url: l.rootUrl }, depth + 1)); }
+        for (const sw of c.webs) kids.append(site(sw, depth + 1));
+        if (c.error && !c.libs.length) kids.append(el('div.hint', { style: { paddingLeft: 20 + depth * 14 + 'px' } }, 'Bibliothèques non lisibles : ' + c.error));
+        if (!c.libs.length && !c.webs.length && !c.error) kids.append(el('div.hint', { style: { paddingLeft: 20 + depth * 14 + 'px' } }, 'Aucune bibliothèque accessible.'));
+        if (!App.lib && c.libs.length) this.open(c.libs[0].id, c.libs[0].rootUrl);
+        return 1;
+      }, wrap);
+      row.addEventListener('click', () => toggle(true));
+      row.addEventListener('contextmenu', e => { e.preventDefault(); menu(e.clientX, e.clientY, [{ label: '🌐 Ouvrir dans le navigateur', run: () => tryDo(() => api.openUrl(w.url + '/')) }, { label: '🔗 Copier l\'adresse du site', run: () => { api.clipboard(w.url); toast('Adresse copiée.', 'ok'); } }, { label: '★ Utiliser comme site de connexion', run: async () => { App.settings = await api.saveSettings({ site_url: w.url }); toast('Ce site sera utilisé à la prochaine connexion.', 'ok'); } }]); });
+      if (ouvert) setTimeout(() => toggle(true), 0);
+      wrap.append(row); return wrap;
+    };
+    box.append(site({ title: App.state.webTitle || App.state.site, url: App.state.site }, 0, true));
+    /* autres sites et sous-sites du CEA Collab auxquels vous avez accès (recherche SharePoint) */
+    const wrap = el('div'); const { row, tw } = ligne(0, '🗺', 'Autres sites accessibles', '.tree-lib');
+    const toggle = repliable(row, tw, async kids => {
+      const L = await api.svc('sitesAccessibles'); kids.innerHTML = '';
+      for (const w of L) kids.append(site(w, 1));
+      if (!L.length) kids.append(el('div.hint', { style: { paddingLeft: '30px' } }, 'Aucun autre site trouvé par la recherche SharePoint.'));
+      return 1;
+    }, wrap);
+    row.addEventListener('click', () => toggle(true));
+    wrap.append(row); box.append(wrap);
   },
   markTree() { for (const r of $$('.tree-node', $('#ex-tree', this.node))) r.classList.toggle('on', r.dataset.url === this.folder); },
 
   /* ---------- contenu d'un dossier ---------- */
   async open(libId, folder, { keepSel = false, noHist = false } = {}) {
-    if (!libId) return;
+    if (!libId) { const t = $('#ex-tbl', this.node); t.innerHTML = ''; t.append(el('div.empty', App.state.libsError ? `Les bibliothèques de ce site ne sont pas lisibles avec votre compte (${App.state.libsError}).\nOuvrez un sous-site ou « Autres sites accessibles » dans l'arborescence à gauche.` : 'Choisissez une bibliothèque ou un sous-site dans l\'arborescence à gauche.')); return; }
     const lib = App.libInfo(libId); if (!lib) return;
     folder = folder || lib.rootUrl;
     const keep = keepSel && this.g ? new Set(this.g.state.sel) : null;

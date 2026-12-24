@@ -136,12 +136,20 @@ class SharePointClient {
   constructor(siteUrl, { transport, timeout = 60000, authMethod = 'auto', loginPage = '/_layouts/15/i2i/SignInFBA.aspx', userAgent = 'GestSP/3' } = {}) {
     siteUrl = String(siteUrl || '').trim().replace(/\/+$/, '');
     if (!/^https?:\/\//i.test(siteUrl)) siteUrl = 'https://' + siteUrl;
-    siteUrl = siteUrl.split(/\/(?:_layouts|SitePages|Pages|_api|Forms)\//i)[0];   // adresse complète d'une page collée
+    siteUrl = SharePointClient.siteFromUrl(siteUrl);   // adresse complète d'une page collée
     this.siteUrl = siteUrl;
     const p = new URL(siteUrl); this.host = `${p.protocol}//${p.host}`;
     this.t = transport || nodeTransport();
     this.timeout = timeout; this.authMethod = authMethod; this.loginPage = loginPage; this.ua = userAgent;
     this._digest = new Map(); this._creds = null; this._relogging = false; this.user = null; this.authUsed = '';
+  }
+
+  /* adresse d'un site d'après n'importe quelle adresse collée (page, bibliothèque, vue, dossier) */
+  static siteFromUrl(u) {
+    u = String(u || '').trim().replace(/[?#].*$/, '').replace(/\/+$/, '');
+    const m = /^(.*?)\/(?:_layouts|_api|_vti_bin|SitePages|Pages|Lists)\//i.exec(u + '/'); if (m) return m[1];
+    const f = /^(.*?)\/[^/]+\/Forms\//i.exec(u + '/'); if (f) return f[1];   // …/Bibliothèque/Forms/AllItems.aspx : le site est avant la bibliothèque
+    return u.replace(/\/[^/]+\.aspx$/i, '');
   }
 
   /* ------------------------------------------------------------------ outils */
@@ -219,9 +227,15 @@ class SharePointClient {
       try {
         await this.t.clear(); this._digest.clear();
         const ok = m === 'asmx' ? await this._loginAsmx(username, password) : await this._loginForm(username, password);
-        if (ok) { this.user = await this.currentUser(); this.authUsed = m; return this.user; }
+        if (ok) {
+          try { this.user = await this.currentUser(); } catch (e) {
+            if (e.accessDenied) { this._creds = null; throw new AuthError(`Identifiant et mot de passe acceptés, mais votre compte n'a pas accès à ${this.siteUrl}.\nIndiquez l'adresse du site ou du sous-site auquel vous avez accès (copiez-la depuis le navigateur, par exemple https://aaccea.cea.fr/sites/… ).`, 403); }
+            throw e;
+          }
+          this.authUsed = m; return this.user;
+        }
       } catch (e) {
-        if (e instanceof AuthError) { errors.push(e.message); if (/incorrect/i.test(e.message)) break; }
+        if (e instanceof AuthError) { if (e.status === 403) throw e; errors.push(e.message); if (/incorrect/i.test(e.message)) break; }
         else errors.push(`${m} : ${e.message}`);
       }
     }
@@ -289,11 +303,29 @@ class SharePointClient {
   /* -------------------------------------------------------------- site / listes */
   async currentUser(web) { const d = (await this.getJson('/_api/web/currentuser', web)).d; return { id: d.Id, title: d.Title || '', login: d.LoginName || '', email: d.Email || '', isSiteAdmin: !!d.IsSiteAdmin }; }
   async webInfo(web) { const d = (await this.getJson('/_api/web?$select=Title,Url,ServerRelativeUrl', web)).d; return { title: d.Title || '', url: d.Url || web || this.siteUrl, serverRelativeUrl: d.ServerRelativeUrl || '/' }; }
-  async subwebs(web) { try { return results(await this.getJson('/_api/web/webs?$select=Title,Url,ServerRelativeUrl', web)).map(w => ({ title: w.Title, url: w.Url, serverRelativeUrl: w.ServerRelativeUrl })); } catch (e) { return []; } }
+  /* sous-sites accessibles à l'utilisateur (méthode « filtrée » de SharePoint, sinon liste des sous-sites) */
+  async subwebs(web) {
+    const conv = w => ({ title: w.Title || '', url: w.Url || this.host + enc(w.ServerRelativeUrl, "/:()'!,;=&"), serverRelativeUrl: w.ServerRelativeUrl || '' });
+    try { return results(await this.getJson('/_api/web/getsubwebsfilteredforcurrentuser(nwebtemplatefilter=-1,nconfigurationfilter=0)?$select=Title,ServerRelativeUrl', web)).map(conv).sort((a, b) => a.title.localeCompare(b.title, 'fr')); }
+    catch (e) { try { return results(await this.getJson('/_api/web/webs?$select=Title,Url,ServerRelativeUrl', web)).map(conv).sort((a, b) => a.title.localeCompare(b.title, 'fr')); } catch (x) { return []; } }
+  }
+  /* sites et sous-sites auxquels l'utilisateur a accès sur tout le serveur (recherche SharePoint, filtrée par les droits) */
+  async searchSites(web) {
+    const d = (await this.getJson(`/_api/search/query?querytext='${encodeURIComponent('contentclass:STS_Site OR contentclass:STS_Web')}'&selectproperties='Title,Path,SPWebUrl'&rowlimit=500&trimduplicates=false`, web)).d;
+    const rows = (((d.query || {}).PrimaryQueryResult || {}).RelevantResults || {}).Table || {};
+    const out = new Map();
+    for (const row of results(rows.Rows || {}) || []) {
+      const c = Object.fromEntries((results(row.Cells || {}) || []).map(x => [x.Key, x.Value]));
+      const url = String(c.SPWebUrl || c.Path || '').replace(/\/+$/, ''); if (!/^https?:/.test(url) || !url.startsWith(this.host)) continue;
+      if (!out.has(url.toLowerCase())) out.set(url.toLowerCase(), { title: c.Title || url.split('/').pop() || url, url, serverRelativeUrl: new URL(url).pathname });
+    }
+    return [...out.values()].sort((a, b) => a.url.localeCompare(b.url, 'fr'));
+  }
   static lib(l, web) { return { id: l.Id, title: l.Title, rootUrl: l.RootFolder.ServerRelativeUrl, webUrl: web, entityType: l.ListItemEntityTypeFullName || '', itemCount: l.ItemCount || 0 }; }
   async libraries(web) {
-    const res = results(await this.getJson('/_api/web/lists?$filter=BaseTemplate eq 101 and Hidden eq false&$select=Id,Title,ItemCount,ListItemEntityTypeFullName,RootFolder/ServerRelativeUrl&$expand=RootFolder', web));
-    return res.map(l => SharePointClient.lib(l, web)).sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' }));
+    // toutes les bibliothèques de documents visibles (BaseType 1 : documents, images, ressources…), sauf pages et formulaires du site
+    const res = results(await this.getJson('/_api/web/lists?$filter=BaseType eq 1 and Hidden eq false&$select=Id,Title,ItemCount,BaseTemplate,ListItemEntityTypeFullName,RootFolder/ServerRelativeUrl&$expand=RootFolder', web));
+    return res.filter(l => ![119, 850, 113, 114, 115, 116, 122, 123, 175].includes(+l.BaseTemplate)).map(l => SharePointClient.lib(l, web)).sort((a, b) => a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' }));
   }
   async rights(lib) { return Rights.fromPerms(BasePermissions.fromJson((await this.getJson(`/_api/web/lists(guid'${lib.id}')/EffectiveBasePermissions`, lib.webUrl)).d)); }
   async itemRights(lib, id) { return Rights.fromPerms(BasePermissions.fromJson((await this.getJson(`/_api/web/lists(guid'${lib.id}')/items(${id})/EffectiveBasePermissions`, lib.webUrl)).d)); }

@@ -29,6 +29,10 @@ personnes le voient aussi dans leur navigateur. GestSP ne garde pas de copie des
 <li><a href="explorateur.html">Parcourir le site</a></li><li><a href="nouveautes.html">Nouveautés de la version 3</a></li></ol>`],
 
 ['nouveautes.html', 'Nouveautés de la version 3', ['nouveautés', 'version 3', 'Electron', 'évolution', 'glisser-déposer'], `
+<h2>Version 3.2 : tout le CEA Collab dans l'arborescence</h2>
+<ul><li>L'arborescence montre les <b>sous-sites</b> (et leurs sous-sites) avec leurs bibliothèques et dossiers, ainsi que les <b>autres sites accessibles</b> à votre compte.</li>
+<li>Toutes les bibliothèques de documents sont reconnues (pas seulement le modèle standard) ; une adresse de page ou de bibliothèque collée comme adresse du site est corrigée automatiquement.</li>
+<li><b>Diagnostic</b> de connexion et de navigation (<i>Paramètres › Connexion</i>), avec rapport à copier.</li></ul>
 <h2>Version 3.1 : gestion plus rapide dans l'explorateur</h2>
 <ul><li><b>Glisser-déposer</b> pour déplacer (ou copier avec <kbd>Ctrl</kbd>) sur un dossier de la liste, de l'arborescence ou du fil d'Ariane, avec <b>Annuler</b> ; dépôt de <b>dossiers entiers</b> depuis Windows.</li>
 <li><b>Sélection multiple</b> par cases à cocher, nombre et taille sélectionnés ; suppression, déplacement, copie, téléchargement de toute la sélection.</li>
@@ -92,7 +96,10 @@ personnes le voient aussi dans leur navigateur. GestSP ne garde pas de copie des
 
 ['explorateur.html', 'Explorateur', ['explorateur', 'dossier', 'aperçu', 'déposer', 'glisser-déposer', 'renommer', 'déplacer', 'copier', 'supprimer', 'télécharger', 'lien', 'favoris'], `
 <img src="images/explorateur.png" alt="Explorateur">
-<p>À gauche : les bibliothèques et leurs dossiers. Au centre : le contenu du dossier, avec les <a href="indicateurs.html">indicateurs</a>. À droite : l'aperçu (PDF, images, texte) et les propriétés du document sélectionné.</p>
+<p>À gauche : l'arborescence du CEA Collab — le <b>site</b> 🏢, ses <b>sous-sites</b> 🌐 (et leurs propres sous-sites), leurs <b>bibliothèques</b> 📚 et leurs <b>dossiers</b> 📁. « 🗺 Autres sites accessibles » liste tous les sites et sous-sites auxquels votre compte a accès (même s'ils ne sont pas sous le site de connexion). Clic droit sur un site : l'ouvrir dans le navigateur, copier son adresse ou l'utiliser comme site de connexion.</p>
+<img src="images/sous_sites.png" alt="Sites et sous-sites">
+<p>Si un dossier n'apparaît pas, votre compte n'y a pas accès (SharePoint ne montre que ce que vous pouvez lire) ; <i>Paramètres › Connexion › Diagnostic</i> liste ce que GestSP voit avec votre compte.</p>
+<p>Au centre : le contenu du dossier. Au centre : le contenu du dossier, avec les <a href="indicateurs.html">indicateurs</a>. À droite : l'aperçu (PDF, images, texte) et les propriétés du document sélectionné.</p>
 <h2>Actions</h2>
 <dl>
 <dt>＋ Dossier, ⤒ Déposer</dt><dd>Créer un dossier ; déposer des fichiers du PC. Vous pouvez aussi <b>glisser des fichiers depuis l'Explorateur Windows</b> dans la liste. Avec le profil Utilisateur ou Contrôle total, « Choisir plusieurs dossiers… » dépose les mêmes fichiers dans plusieurs dossiers en une fois, et des indicateurs peuvent être posés au passage.</dd>
@@ -260,6 +267,8 @@ personnes le voient aussi dans leur navigateur. GestSP ne garde pas de copie des
 <dl>
 <dt>« Connexion impossible »</dt><dd>Vérifiez l'adresse du site, l'identifiant et le mot de passe dans un navigateur. Essayez « Se connecter par la page du site… », ou changez la méthode dans <i>Paramètres › Connexion</i>.</dd>
 <dt>« Serveur injoignable » / « Certificat non reconnu »</dt><dd>GestSP utilise le proxy et les certificats de Windows : si le site s'ouvre dans Edge, il doit s'ouvrir dans GestSP. Sinon, contactez l'assistance informatique.</dd>
+<dt>Je ne vois pas mes dossiers</dt><dd>Les documents sont souvent dans un <b>sous-site</b> ou un autre site : dépliez le site 🏢 dans l'arborescence, ou « 🗺 Autres sites accessibles ». Vous pouvez aussi coller l'adresse de votre site (copiée du navigateur, par exemple <code>https://aaccea.cea.fr/sites/…</code>) dans <i>Paramètres › Connexion</i>, puis vous reconnecter. <i>Paramètres › Connexion › Diagnostic</i> montre les bibliothèques, dossiers et sous-sites visibles avec votre compte : « Copier le rapport » pour l'envoyer à l'assistance.</dd>
+<dt>« … pas accès à https://aaccea.cea.fr »</dt><dd>Votre compte n'a accès qu'à un site ou sous-site précis : indiquez son adresse comme adresse du site à la connexion.</dd>
 <dt>« Accès refusé »</dt><dd>Vos droits SharePoint ne permettent pas l'opération (vue Droits pour les connaître).</dd>
 <dt>Une fonction est grisée</dt><dd>Elle n'est pas autorisée pour votre profil dans cette bibliothèque (<a href="profils.html">Profils</a>).</dd>
 <dt>L'antivirus bloque GestSP.exe</dt><dd>GestSP.exe est le programme Electron officiel non modifié, identique à SPRE Terrain : faites exclure le dossier de GestSP, ou utilisez celui déjà autorisé pour SPRE Terrain.</dd>

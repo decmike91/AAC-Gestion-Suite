@@ -22,6 +22,17 @@ function svc(user) {
   ok(st.connected && st.profile === 'Contrôle total' && D.caps.rights_manage, 'connexion, profil Contrôle total');
   ok(pl.state().profile === 'Lecteur' && !pl.state().libs[0].caps.indicators && pl.state().libs[0].caps.diffusion, 'profil Lecteur : indicateurs non, diffusion oui');
   ok(mm.state().profile === 'Utilisateur' && mm.state().libs.find(l => l.id === D.id).caps.multi_deposit && !mm.state().libs[0].caps.rights_manage, 'profil Utilisateur');
+  // navigation dans les sous-sites
+  const wc = await mm.webContent(url); ok(wc.webs.length === 1 && wc.libs.length === 3, 'contenu du site : bibliothèques et sous-sites');
+  const wa = await mm.webContent(wc.webs[0].url); const DA = wa.libs[0];
+  ok(DA.title === 'Documents ATLAS' && DA.profile === 'Utilisateur' && wa.webs.length === 1, 'contenu d\'un sous-site (droits, sous-sous-site)');
+  ok((await mm.list(DA.id, DA.rootUrl)).items.some(i => i.name === 'Essais') && (await mm.tree(DA.id, DA.rootUrl)).length === 2, 'explorer une bibliothèque de sous-site');
+  ok((await mm.sitesAccessibles()).length === 2, 'autres sites accessibles');
+  const diag = await jd.diagnostic(); ok(diag.length > 8 && diag.every(x => x.ok), 'diagnostic de connexion');
+  const sbs = svc('sbernard'); const st2 = await sbs.connect({ site: url, username: 'sbernard', password: 'demo' });
+  const dsb = st2.libs.find(l => l.title === 'Documents partagés');
+  ok(dsb && (await sbs.list(dsb.id, dsb.rootUrl)).items.map(i => i.name).join() === 'Partenaires', 'partenaire : dossier autorisé visible à la racine');
+  ok((await sbs.webContent(url + '/atlas')).libs[0].profile === 'Utilisateur', 'partenaire : sous-site ATLAS en profil Utilisateur');
   // explorateur
   let ls = await mm.list(D.id, D.rootUrl);
   ok(ls.items[0].isFolder && ls.columns.includes('GSP_Statut') && ls.items.find(i => i.name === 'Lisez-moi.txt').meta.GSP_Statut === 'Validé', 'liste du dossier avec indicateurs');

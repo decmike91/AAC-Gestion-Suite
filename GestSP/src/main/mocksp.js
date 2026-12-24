@@ -39,16 +39,19 @@ class MockSharePoint {
     this.users = new Map(); this.groups = new Map(); this.lists = new Map(); this.sessions = new Map(); this.uploads = new Map();
     this.nextPrincipal = 1; this.webSec = { unique: true, ra: new Map() }; this.admins = new Set();
     this.stats = { requests: 0, logins: 0 };
+    this.webs = new Map([['', { prefix: '', title, sec: this.webSec }]]);   // préfixe d'adresse -> site (racine et sous-sites)
     if (seed) this.seed();
   }
 
   /* ------------------------------------------------------------------ données */
   addUser(login, title, email, password = 'demo') { const u = { Id: this.nextPrincipal++, Title: title, LoginName: FBA + login, Email: email, PrincipalType: 1, password, short: login }; this.users.set(u.Id, u); return u; }
   addGroup(title) { const g = { Id: this.nextPrincipal++, Title: title, LoginName: title, PrincipalType: 8, members: new Set() }; this.groups.set(g.Id, g); return g; }
-  addList(title, root, { template = 101, hidden = false } = {}) {
+  addWeb(prefix, title, sec) { const w = { prefix, title, sec }; this.webs.set(prefix, w); return w; }
+  webOf(list) { return this.webs.get((list && list.web) || '') || this.webs.get(''); }
+  addList(title, root, { template = 101, hidden = false, web = '' } = {}) {
     const id = crypto.randomUUID();
     const ent = 'SP.Data.' + title.replace(/[^A-Za-z0-9]/g, c => (c === ' ' ? '_x0020_' : '')) + (template === 101 ? 'Item' : 'ListItem');
-    const l = { Id: id, Title: title, BaseTemplate: template, Hidden: hidden, root, entity: ent, fields: new Map(), items: new Map(), nextId: 1, sec: { unique: false, ra: new Map() }, created: new Date().toISOString() };
+    const l = { Id: id, Title: title, BaseTemplate: template, BaseType: template === 100 ? 0 : 1, Hidden: hidden, root, web, entity: ent, fields: new Map(), items: new Map(), nextId: 1, sec: { unique: false, ra: new Map() }, created: new Date().toISOString() };
     for (const [n, t] of [['Title', 'Text'], ['FileLeafRef', 'File'], ['Modified', 'DateTime'], ['Created', 'DateTime'], ['Author', 'User'], ['Editor', 'User']]) this.addField(l, n, n === 'FileLeafRef' ? 'Nom' : n, t, [], n !== 'Title');
     this.lists.set(id, l); return l;
   }
@@ -115,6 +118,15 @@ class MockSharePoint {
     cr.major = 2; cr.comment = 'Relecture intégrée';
     this.addItem(proj, '/Projets/ATLAS/Essais', { folder: true, by: mm.Id });
     this.addItem(arch, '/Archives/2024', { folder: true, by: jd.Id });
+    // sous-site « Projet ATLAS » (autorisations propres : le partenaire I2I n'a accès qu'à ce sous-site et au dossier Partenaires)
+    const at = this.addWeb('/atlas', 'Projet ATLAS', { unique: true, ra: new Map([[go.Id, new Set([R.full])], [gm.Id, new Set([R.edit])], [sb.Id, new Set([R.contribute])]]) });
+    this.addWeb('/atlas/lot2', 'ATLAS — Lot 2', at.sec);
+    const da = this.addList('Documents ATLAS', '/atlas/Documents', { web: '/atlas' }), dl2 = this.addList('Livrables Lot 2', '/atlas/lot2/Livrables', { web: '/atlas/lot2' });
+    this.addList('Pages du site', '/atlas/SitePages', { web: '/atlas', template: 119 });
+    this.addItem(da, '/atlas/Documents/Essais/Plan d\'essais ATLAS.pdf', { data: pdf('Plan d\'essais ATLAS', 'Campagne de qualification 2027.'), by: mm.Id, created: d(2026, 9, 20), text: 'plan essais qualification ATLAS' });
+    this.addItem(da, '/atlas/Documents/Livrables/Rapport intermédiaire.docx', { data: Buffer.from('rapport intermédiaire ATLAS'), by: sb.Id, created: d(2026, 11, 2), text: 'rapport intermédiaire ATLAS' });
+    this.addItem(dl2, '/atlas/lot2/Livrables/Lot 2 - Spécification.pdf', { data: pdf('Spécification du lot 2'), by: mm.Id, created: d(2026, 10, 5) });
+    this.addUser('externe', 'Compte sans accès', 'externe@partenaire.fr');
   }
 
   /* ------------------------------------------------------------------ droits */
@@ -125,7 +137,7 @@ class MockSharePoint {
       const p = this.find(item.dir); if (p && p.item) return this.secOf(list, p.item);
     }
     if (list && list.sec.unique) return list.sec;
-    return this.webSec;
+    return this.webOf(list).sec;
   }
   permsFor(u, sec) {
     if (!u) return new BasePermissions();
@@ -135,12 +147,19 @@ class MockSharePoint {
     return p;
   }
   can(u, list, item, kind) { return this.permsFor(u, this.secOf(list, item)).has(kind); }
+  /* visible : droit de lecture, ou accès à un élément plus bas (SharePoint montre alors le chemin jusqu'à lui) */
+  visible(u, list, item) {
+    if (this.can(u, list, item, PK.VIEW_LIST_ITEMS)) return true;
+    const p = item ? item.url.toLowerCase() + '/' : list.root.toLowerCase() + '/';
+    for (const it of list.items.values()) if (it.sec.unique && it.url.toLowerCase().startsWith(p) && this.permsFor(u, it.sec).has(PK.VIEW_LIST_ITEMS)) return true;
+    return false;
+  }
 
   /* ------------------------------------------------------------------ JSON */
   userJson(u) { return { __metadata: { type: 'SP.User' }, Id: u.Id, Title: u.Title, LoginName: u.LoginName, Email: u.Email, PrincipalType: 1, IsSiteAdmin: this.admins.has(u.Id) }; }
   groupJson(g) { return { __metadata: { type: 'SP.Group' }, Id: g.Id, Title: g.Title, LoginName: g.LoginName, PrincipalType: 8 }; }
   principalJson(id) { return this.users.has(id) ? this.userJson(this.users.get(id)) : this.groupJson(this.groups.get(id)); }
-  listJson(l) { return { __metadata: { type: 'SP.List' }, Id: l.Id, Title: l.Title, BaseTemplate: l.BaseTemplate, Hidden: l.Hidden, ItemCount: l.items.size, ListItemEntityTypeFullName: l.entity, RootFolder: { ServerRelativeUrl: l.root }, HasUniqueRoleAssignments: l.sec.unique, Created: l.created }; }
+  listJson(l) { return { __metadata: { type: 'SP.List' }, Id: l.Id, Title: l.Title, BaseTemplate: l.BaseTemplate, BaseType: l.BaseType, Hidden: l.Hidden, ItemCount: l.items.size, ListItemEntityTypeFullName: l.entity, RootFolder: { ServerRelativeUrl: l.root }, HasUniqueRoleAssignments: l.sec.unique, Created: l.created }; }
   who(id) { const u = this.users.get(id); return { Title: u ? u.Title : 'Compte système' }; }
   label(it) { return `${it.major}.${it.minor}`; }
   fieldsJson(l, it) {
@@ -218,7 +237,8 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
     const me = this.me(req);
     if (!me) return redirect('/_layouts/15/Authenticate.aspx?Source=' + encodeURIComponent(u.pathname + u.search));
     if (low === '/' || low === '/default.aspx' || low === '/sitepages/accueil.aspx') return html(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${this.title}</title></head><body style="font-family:Segoe UI,Arial"><h1>${this.title}</h1><p>Connecté : ${me.Title}</p></body></html>`);
-    if (low.startsWith('/_api/')) return this.api(req, res, u, path.slice(6), body, me);
+    const ai = low.indexOf('/_api/');
+    if (ai >= 0) { const W = this.webs.get(path.slice(0, ai)); if (!W) return this.err(res, 404, 'Site introuvable.'); return this.api(req, res, u, path.slice(ai + 6), body, me, W); }
     /* téléchargement direct (navigateur) et versions (/_vti_history/512/...) */
     const hv = /^\/_vti_history\/(\d+)(\/.*)$/.exec(path);
     const target = this.find(hv ? hv[2] : path);
@@ -249,7 +269,7 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
     while ((m = re.exec(a))) { const v = m[2] ?? (m[3] !== undefined ? m[3].replace(/''/g, "'") : m[4].trim()); o[m[1] || '_'] = v; if (re.lastIndex === m.index) re.lastIndex++; }
     return o;
   }
-  async api(req, res, u, p, body, me) {
+  async api(req, res, u, p, body, me, W = this.webs.get('')) {
     const method = (req.headers['x-http-method'] || req.method).toUpperCase();
     const segs = this.segments(p);
     const J = () => { try { return JSON.parse(body.toString('utf8') || '{}'); } catch (e) { return {}; } };
@@ -261,17 +281,22 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
     const top = +(u.searchParams.get('$top') || 100), skip = +((/p_ID=(\d+)/.exec(u.searchParams.get('$skiptoken') || '') || [])[1] || 0);
 
     if (segs[0].lname === 'contextinfo') return ok({ GetContextWebInformation: { FormDigestValue: '0x' + crypto.randomBytes(16).toString('hex') + ',' + new Date().toUTCString(), FormDigestTimeoutSeconds: 1800, WebFullUrl: this.url, SiteFullUrl: this.url } });
-    if (segs[0].lname === 'search') return this.search(u, me, ok);
+    if (segs[0].lname === 'search') return this.search(u, me, ok, W);
     if (segs[0].lname === 'sp.movecopyutil.movefolder') { const a = J(); const f = this.find(a.srcUrl); if (!f || !f.item) return nf(); if (!need(f.list, f.item, PK.DELETE_LIST_ITEMS)) return deny(); this.relocate(f.list, f.item, this.norm(a.destUrl), me); return ok({}); }
     if (segs[0].lname !== 'web') return nf('Point d\'entrée inconnu.');
 
     let ctx = { t: 'web' };
     for (let i = 1; i < segs.length; i++) {
       const s = segs[i], A = this.args(s.args), last = i === segs.length - 1;
-      const sec = () => (ctx.t === 'web' ? this.webSec : ctx.t === 'list' ? this.secOf(ctx.list, null) : this.secOf(ctx.list, ctx.item));
+      const sec = () => (ctx.t === 'web' ? W.sec : ctx.t === 'list' ? this.secOf(ctx.list, null) : this.secOf(ctx.list, ctx.item));
       switch (s.lname) {
-        case 'currentuser': ctx = { t: 'user', u: me }; break;
-        case 'webs': return list([]);
+        case 'currentuser':
+          if (!this.permsFor(me, W.sec).has(PK.OPEN) && !this.accesQuelconque(me, W)) return deny();
+          ctx = { t: 'user', u: me }; break;
+        case 'webs': case 'getsubwebsfilteredforcurrentuser': {
+          const kids = [...this.webs.values()].filter(w => w.prefix && w.prefix.startsWith(W.prefix + '/') && !w.prefix.slice(W.prefix.length + 1).includes('/') && (this.permsFor(me, w.sec).has(PK.OPEN) || this.accesQuelconque(me, w)));
+          return list(kids.map(w => ({ __metadata: { type: s.lname === 'webs' ? 'SP.Web' : 'SP.WebInformation' }, Title: w.title, ServerRelativeUrl: w.prefix, Url: this.url + w.prefix })));
+        }
         case 'effectivebasepermissions': return ok(Object.assign({ __metadata: { type: 'SP.BasePermissions' } }, this.permsFor(me, sec()).toJson()));
         case 'getusereffectivepermissions': {
           if (!this.permsFor(me, sec()).has(PK.ENUMERATE_PERMISSIONS)) return deny();
@@ -281,16 +306,17 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
         }
         case 'lists':
           if (s.args !== undefined) { ctx = { t: 'list', list: this.lists.get(A._) }; if (!ctx.list) return nf('Liste introuvable.'); break; }
-          if (method === 'POST') { const a = J(); if (!this.permsFor(me, this.webSec).has(PK.MANAGE_LISTS)) return deny(); const l = this.addList(a.Title, '/Lists/' + a.Title.replace(/[^A-Za-z0-9]/g, ''), { template: a.BaseTemplate || 100 }); return ok(this.listJson(l)); }
+          if (method === 'POST') { const a = J(); if (!this.permsFor(me, W.sec).has(PK.MANAGE_LISTS)) return deny(); const l = this.addList(a.Title, W.prefix + '/Lists/' + a.Title.replace(/[^A-Za-z0-9]/g, ''), { template: a.BaseTemplate || 100, web: W.prefix }); return ok(this.listJson(l)); }
           if (last) {
-            let ls = [...this.lists.values()].filter(l => this.can(me, l, null, PK.VIEW_LIST_ITEMS) || this.can(me, l, null, PK.OPEN));
+            let ls = [...this.lists.values()].filter(l => (l.web || '') === W.prefix && (this.visible(me, l, null) || this.can(me, l, null, PK.OPEN)));
             const f = u.searchParams.get('$filter') || '';
             if (/BaseTemplate eq 101/.test(f)) ls = ls.filter(l => l.BaseTemplate === 101);
+            if (/BaseType eq 1/.test(f)) ls = ls.filter(l => l.BaseType === 1);
             if (/Hidden eq false/.test(f)) ls = ls.filter(l => !l.Hidden);
             return list(ls.map(l => this.listJson(l)));
           }
           ctx = { t: 'lists' }; break;
-        case 'getbytitle': { const l = [...this.lists.values()].find(x => x.Title.toLowerCase() === String(A._).toLowerCase()); if (!l) return nf('Liste introuvable.'); ctx = { t: 'list', list: l }; break; }
+        case 'getbytitle': { const l = [...this.lists.values()].find(x => (x.web || '') === W.prefix && x.Title.toLowerCase() === String(A._).toLowerCase()); if (!l) return nf('Liste introuvable.'); ctx = { t: 'list', list: l }; break; }
         case 'items': {
           const l = ctx.list;
           if (s.args !== undefined) { const it = l.items.get(+A._); if (!it || !need(l, it, PK.VIEW_LIST_ITEMS)) return nf('Élément introuvable.'); ctx = { t: 'item', list: l, item: it }; break; }
@@ -328,8 +354,8 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
           ctx = Object.assign({}, ctx, { t: 'ra', on: ctx }); break;
         }
         case 'addroleassignment': case 'removeroleassignment': case 'getbyprincipalid': {
-          const on = ctx.on; const tgt = on.t === 'web' ? this.webSec : on.t === 'list' ? on.list.sec : on.item.sec;
-          if (!this.permsFor(me, on.t === 'web' ? this.webSec : this.secOf(on.list, on.item)).has(PK.MANAGE_PERMISSIONS)) return deny();
+          const on = ctx.on; const tgt = on.t === 'web' ? W.sec : on.t === 'list' ? on.list.sec : on.item.sec;
+          if (!this.permsFor(me, on.t === 'web' ? W.sec : this.secOf(on.list, on.item)).has(PK.MANAGE_PERMISSIONS)) return deny();
           if (!tgt.unique && on.t !== 'web') return this.err(res, 400, "Les autorisations sont héritées : arrêter l'héritage d'abord.");
           const pid = +(A.principalid ?? A._);
           if (s.lname === 'addroleassignment') { if (!tgt.ra.has(pid)) tgt.ra.set(pid, new Set()); tgt.ra.get(pid).add(+A.roledefid); }
@@ -351,11 +377,11 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
           break;
         case 'users':
           if (ctx.t === 'group') {
-            if (method === 'POST' && last) { if (!this.permsFor(me, this.webSec).has(PK.MANAGE_PERMISSIONS)) return deny(); const a = J(); const who = [...this.users.values()].find(x => x.LoginName.toLowerCase() === String(a.LoginName).toLowerCase() || x.short === String(a.LoginName).toLowerCase()); if (!who) return nf('Utilisateur introuvable.'); ctx.g.members.add(who.Id); return ok(this.userJson(who)); }
+            if (method === 'POST' && last) { if (!this.permsFor(me, W.sec).has(PK.MANAGE_PERMISSIONS)) return deny(); const a = J(); const who = [...this.users.values()].find(x => x.LoginName.toLowerCase() === String(a.LoginName).toLowerCase() || x.short === String(a.LoginName).toLowerCase()); if (!who) return nf('Utilisateur introuvable.'); ctx.g.members.add(who.Id); return ok(this.userJson(who)); }
             if (last) return list([...ctx.g.members].map(id => this.userJson(this.users.get(id))));
           }
           break;
-        case 'removebyid': if (!this.permsFor(me, this.webSec).has(PK.MANAGE_PERMISSIONS)) return deny(); ctx.g.members.delete(+A._); return ok({});
+        case 'removebyid': if (!this.permsFor(me, W.sec).has(PK.MANAGE_PERMISSIONS)) return deny(); ctx.g.members.delete(+A._); return ok({});
         case 'getuserbyid': { const x = this.users.get(+A._); if (!x) return nf('Utilisateur introuvable.'); ctx = { t: 'user', u: x }; break; }
         case 'groups': if (ctx.t === 'user') return list([...this.groups.values()].filter(g => g.members.has(ctx.u.Id)).map(g => this.groupJson(g))); break;
         case 'ensureuser': { const a = J(); const lg = String(a.logonName || '').toLowerCase(); const who = [...this.users.values()].find(x => x.LoginName.toLowerCase() === lg || x.short === lg || x.Email.toLowerCase() === lg); if (!who) return nf("L'utilisateur spécifié est introuvable."); return ok(this.userJson(who)); }
@@ -369,15 +395,15 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
           }
           if (ctx.t === 'folder') {
             const url = ctx.root ? ctx.list.root : ctx.item.url;
-            if (!need(ctx.list, ctx.item, PK.VIEW_LIST_ITEMS)) return deny();
-            return list([...ctx.list.items.values()].filter(x => x.fs && x.dir.toLowerCase() === url.toLowerCase() && need(ctx.list, x, PK.VIEW_LIST_ITEMS)).map(x => this.folderJson(ctx.list, x)));
+            if (!this.visible(me, ctx.list, ctx.item)) return deny();
+            return list([...ctx.list.items.values()].filter(x => x.fs && x.dir.toLowerCase() === url.toLowerCase() && this.visible(me, ctx.list, x)).map(x => this.folderJson(ctx.list, x)));
           }
           break;
         }
         case 'files': {
           if (ctx.t !== 'folder') break;
           const url = ctx.root ? ctx.list.root : ctx.item.url;
-          if (last) { if (!need(ctx.list, ctx.item, PK.VIEW_LIST_ITEMS)) return deny(); return list([...ctx.list.items.values()].filter(x => !x.fs && x.dir.toLowerCase() === url.toLowerCase() && need(ctx.list, x, PK.VIEW_LIST_ITEMS)).map(x => this.fileJson(ctx.list, x))); }
+          if (last) { if (!this.visible(me, ctx.list, ctx.item)) return deny(); return list([...ctx.list.items.values()].filter(x => !x.fs && x.dir.toLowerCase() === url.toLowerCase() && need(ctx.list, x, PK.VIEW_LIST_ITEMS)).map(x => this.fileJson(ctx.list, x))); }
           ctx = Object.assign({}, ctx, { t: 'files' }); break;
         }
         case 'add': {
@@ -398,7 +424,7 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
             if (last && /Exists/.test(u.searchParams.get('$select') || '')) return ok({ Exists: false });
             return nf(isFolder ? 'Dossier introuvable.' : 'Fichier introuvable.');
           }
-          if (f.item && !need(f.list, f.item, PK.VIEW_LIST_ITEMS)) return nf();
+          if (f.item && !this.visible(me, f.list, f.item)) return nf();
           ctx = { t: isFolder ? 'folder' : 'file', list: f.list, item: f.item, root: !!f.root };
           if (last) return ok(isFolder ? this.folderJson(f.list, f.item, f.root) : this.fileJson(f.list, f.item));
           break;
@@ -464,11 +490,11 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
           if (/HasUniqueRoleAssignments/.test(u.searchParams.get('$select') || '')) return ok({ HasUniqueRoleAssignments: ctx.item.sec.unique });
           return ok(this.itemJson(ctx.list, ctx.item));
         }
-        if (ctx.t === 'web') return ok({ __metadata: { type: 'SP.Web' }, Title: this.title, Url: this.url, ServerRelativeUrl: '/', HasUniqueRoleAssignments: true });
+        if (ctx.t === 'web') return ok({ __metadata: { type: 'SP.Web' }, Title: W.title, Url: this.url + W.prefix, ServerRelativeUrl: W.prefix || '/', HasUniqueRoleAssignments: true });
         return nf();
       }
     }
-    if (method === 'GET' && segs.length === 1) return ok({ __metadata: { type: 'SP.Web' }, Title: this.title, Url: this.url, ServerRelativeUrl: '/' });
+    if (method === 'GET' && segs.length === 1) return ok({ __metadata: { type: 'SP.Web' }, Title: W.title, Url: this.url + W.prefix, ServerRelativeUrl: W.prefix || '/' });
     return nf();
   }
   newVersion(it, data, me, comment = '') {
@@ -489,8 +515,18 @@ ${erreur ? `<p class="e">${erreur}</p>` : ''}<label for="u">Identifiant</label><
     }
     it.modified = new Date().toISOString(); it.editorId = me.Id;
   }
-  search(u, me, ok) {
+  /* accès à au moins un élément du site (autorisations propres) : SharePoint donne alors un « accès limité » au site */
+  accesQuelconque(me, W) {
+    for (const l of this.lists.values()) { if ((l.web || '') !== W.prefix) continue; if (l.sec.unique && this.permsFor(me, l.sec).has(PK.VIEW_LIST_ITEMS)) return true; for (const it of l.items.values()) if (it.sec.unique && this.permsFor(me, it.sec).has(PK.VIEW_LIST_ITEMS)) return true; }
+    return false;
+  }
+  search(u, me, ok, W) {
     let qt = String(u.searchParams.get('querytext') || '').replace(/^'|'$/g, '').replace(/''/g, "'");
+    if (/contentclass:STS_(Site|Web)/i.test(qt)) {
+      const cell = o => ({ Cells: { results: Object.entries(o).map(([Key, Value]) => ({ Key, Value, ValueType: 'Edm.String' })) } });
+      const rows = [...this.webs.values()].filter(w => this.permsFor(me, w.sec).has(PK.OPEN) || this.accesQuelconque(me, w)).map(w => cell({ Title: w.title, Path: this.url + w.prefix, SPWebUrl: this.url + w.prefix, contentclass: w.prefix ? 'STS_Web' : 'STS_Site' }));
+      return ok({ query: { PrimaryQueryResult: { RelevantResults: { RowCount: rows.length, TotalRows: rows.length, Table: { Rows: { results: rows } } } } } });
+    }
     let path = null; qt = qt.replace(/path:"([^"]+)"/i, (m, p) => { path = this.norm(p).toLowerCase(); return ''; }).replace(/IsDocument:1/i, '');
     const fold = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const words = fold(qt).split(/\s+/).filter(Boolean);

@@ -8,6 +8,12 @@ La version 3 est l'évolution de GestSP 2 (Python + PySide6) vers le moteur **El
 **SPRE Terrain** et **CNC Studio** : application portable sans installation, programme `GestSP.exe` = electron.exe officiel
 non modifié, mises à jour par `resources\app.asar` seul, signé.
 
+## Nouveautés 3.2
+
+- L'explorateur montre **tout le CEA Collab** : site, **sous-sites** (à tous les niveaux), leurs bibliothèques et dossiers, et « **Autres sites accessibles** » (sites auxquels votre compte a accès, trouvés par la recherche SharePoint).
+- Toutes les bibliothèques de documents sont reconnues ; une adresse de page ou de bibliothèque collée comme adresse du site est corrigée ; message clair si le compte n'a pas accès au site indiqué.
+- **Diagnostic** (Paramètres › Connexion) : ce que GestSP voit avec votre compte (listes, bibliothèques, dossiers, sous-sites, sites accessibles), rapport à copier.
+
 ## Nouveautés 3.1
 
 - **Glisser-déposer** dans l'explorateur : la sélection glissée sur un dossier (liste, arborescence ou fil d'Ariane) est déplacée, ou copiée avec `Ctrl` ; « Annuler » remet tout en place. Depuis Windows, on peut déposer des **dossiers entiers** (arborescence recréée).

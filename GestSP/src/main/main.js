@@ -69,7 +69,7 @@ const svc = new Service({
   dataDir: DATA_DIR, settings: SETTINGS, saveSettings, version: app.getVersion(),
   transport: () => electronTransport(ses), notify: (ch, d) => send(ch, d), trash: f => shell.trashItem(f),
 });
-const SVC = ['state', 'disconnect', 'list', 'tree', 'createFolder', 'rename', 'moveCopy', 'recycle', 'upload', 'download', 'downloadAll', 'preview', 'ensureColumns', 'setIndicators', 'suggest',
+const SVC = ['state', 'disconnect', 'list', 'tree', 'webContent', 'sitesAccessibles', 'diagnostic', 'createFolder', 'rename', 'moveCopy', 'recycle', 'upload', 'download', 'downloadAll', 'preview', 'ensureColumns', 'setIndicators', 'suggest',
   'versions', 'versionDownload', 'versionRestore', 'checkout', 'checkin', 'undoCheckout', 'archiveScan', 'archivePlan', 'archiveRun', 'structurePreview', 'structureCreate', 'rearchive',
   'docs', 'tracking', 'searchLocal', 'searchServer', 'access', 'rightsChange', 'people', 'userAccess', 'uniqueItems', 'groupMembers', 'groupChange', 'findPrincipals',
   'requestReview', 'decide', 'pending', 'retentionApply', 'expiredDocs', 'dashboard', 'journal', 'sharedSetup', 'sharedSave', 'cancel', 'settingsView'];

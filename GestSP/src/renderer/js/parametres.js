@@ -31,9 +31,18 @@ const Parametres = {
       ...this.row('Méthode', meth), ...this.row('Délai réseau (s)', to), el('label', ''), el('label.chk', auto, 'Se connecter automatiquement au démarrage'),
       el('label', 'Mot de passe'), el('div', s.has_password ? 'mémorisé (chiffré par Windows) ' : 'non mémorisé ', s.has_password ? el('button.btn.sm.ko', { on: { click: async () => { await api.forget(); toast('Mot de passe oublié.', 'ok'); this.show(this.node); } } }, 'Oublier') : '')),
       el('div.toolbar', { style: { marginTop: '12px' } }, el('button.btn.pri', { on: { click: () => this.save({ site_url: site.value.trim(), login_page: page.value.trim(), auth_method: meth.value, timeout: +to.value || 60, auto_connect: auto.checked }) } }, 'Enregistrer'))),
-      el('div.card', el('h2', 'Connexion'), App.state.connected ? el('p', `Connecté à ${App.state.site} : ${App.state.user.title} (${App.state.authUsed}) — profil ${App.state.profile}.`) : el('p', 'Non connecté. ', el('button.btn.sm', { on: { click: () => App.go('connexion') } }, 'Se connecter'))));
+      el('div.card', el('h2', 'Connexion'), App.state.connected ? el('div', el('p', `Connecté à ${App.state.site} : ${App.state.user.title} (${App.state.authUsed}) — profil ${App.state.profile}.`),
+        el('button.btn', { on: { click: () => this.diagnostic() } }, '🩺 Diagnostic de connexion et de navigation'), el('span.hint', { style: { marginLeft: '8px' } }, 'vérifie le site, les bibliothèques, les dossiers et les sous-sites visibles avec votre compte'))
+        : el('p', 'Non connecté. ', el('button.btn.sm', { on: { click: () => App.go('connexion') } }, 'Se connecter'))));
   },
 
+  async diagnostic() {
+    const box = el('div', el('div.spin'));
+    modal({ title: 'Diagnostic', xwide: true, body: box, buttons: [{ label: 'Copier le rapport', onClick: () => { api.clipboard((this.diag || []).map(x => `${x.ok ? 'OK ' : 'ERREUR '} ${x.etape} : ${typeof x.detail === 'string' ? x.detail : JSON.stringify(x.detail)}`).join('\n')); toast('Rapport copié : collez-le dans votre message.', 'ok'); return false; } }, { label: 'Fermer', kind: 'pri' }] });
+    this.diag = await call('diagnostic').catch(() => null); box.innerHTML = ''; if (!this.diag) return;
+    box.append(grid({ cols: [{ key: 'ok', label: '', nosort: true, render: x => el('b' + (x.ok ? '.okc' : '.err'), x.ok ? '✓' : '✗') }, { key: 'etape', label: 'Étape', nosort: true, render: x => el('b', x.etape) },
+      { key: 'detail', label: 'Résultat', nosort: true, render: x => el('span', { style: { wordBreak: 'break-word' } }, String(x.detail)) }, { key: 'ms', label: 'ms', cls: 'num', nosort: true }], rows: this.diag, key: x => x.etape }).el);
+  },
   indicateurs(b, s) {
     const inds = JSON.parse(JSON.stringify(s.indicators)); const tags = JSON.parse(JSON.stringify(s.tags));
     const ib = el('div'), tb = el('div');

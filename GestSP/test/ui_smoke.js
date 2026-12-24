@@ -45,6 +45,19 @@ const ok = (c, m) => { n++; if (!c) { fail++; console.log('✗ ' + m); } else co
   ok(await win.evaluate(() => !!$('#ex-pv iframe.pv-frame') && /En relecture/.test($('#ex-pv').textContent)), 'aperçu PDF et propriétés');
   await win.waitForTimeout(800);
   await shot('02_explorateur', 'explorateur');
+  // sous-sites dans l'arborescence
+  await win.click('#ex-tree .tree-node:has-text("Projet ATLAS")');
+  await attendre(() => $$('#ex-tree .tree-node').some(t => /Documents ATLAS/.test(t.textContent)));
+  await win.click('#ex-tree .tree-node:has-text("Documents ATLAS")');
+  await attendre(() => App.folder === '/atlas/Documents' && $$('#ex-tbl tbody tr').some(t => /Essais/.test(t.textContent)));
+  await win.dblclick('#ex-tbl tbody tr:has-text("Essais")'); await attendre(() => $$('#ex-tbl tbody tr').some(t => /Plan d'essais/.test(t.textContent)));
+  ok(true, 'navigation : sous-site › bibliothèque › dossier');
+  await shot('02b_sous_site', 'sous_sites');
+  await win.click('#ex-tree .tree-node:has-text("Autres sites accessibles")');
+  await attendre(() => $$('#ex-tree .tree-node').filter(t => /Lot 2/.test(t.textContent)).length >= 1);
+  ok(true, 'autres sites accessibles');
+  await win.click('#ex-tree .tree-node:has-text("Comptes rendus")');
+  await attendre(() => App.folder.endsWith('/Comptes rendus'));
   // indicateurs
   await win.click('#ex-tbl tbody tr:has-text("CR réunion")');
   await win.click('#ex-bar >> text=🏷 Indicateurs');
