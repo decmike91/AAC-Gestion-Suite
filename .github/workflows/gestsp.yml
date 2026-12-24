@@ -81,7 +81,8 @@ jobs:
       - name: Signature absente
         if: env.SIGN_KEY_PRESENT != 'true'
         shell: pwsh
-        run: Write-Host "::warning::Secret SPRE_SIGN_KEY absent dans ce dépôt : app.asar n'est pas signé. Le zip complet fonctionne, mais la mise à jour depuis l'application refusera cette version (voir LISEZMOI.md › Signature des mises à jour)."
+        run: |
+          Write-Host "::warning::Secret SPRE_SIGN_KEY absent dans ce dépôt : app.asar n'est pas signé. Le zip complet fonctionne, mais la mise à jour depuis l'application refusera cette version (voir LISEZMOI.md › Signature des mises à jour)."
       - name: Assemblage du dossier GestSP
         shell: pwsh
         run: |
