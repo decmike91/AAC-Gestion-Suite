@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     tags: ['aac-v*']
+    paths-ignore: ['GestSP/**', '.github/workflows/gestsp.yml']   # GestSP : application distincte, avec son propre workflow
   pull_request:
+    paths-ignore: ['GestSP/**', '.github/workflows/gestsp.yml']
   workflow_dispatch:
     inputs:
       release_tag:
