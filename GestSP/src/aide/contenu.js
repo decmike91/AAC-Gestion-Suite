@@ -28,7 +28,13 @@ personnes le voient aussi dans leur navigateur. GestSP ne garde pas de copie des
 <ol><li><a href="demarrage.html">Installer et se connecter</a></li><li><a href="profils.html">Comprendre les profils</a></li>
 <li><a href="explorateur.html">Parcourir le site</a></li><li><a href="nouveautes.html">Nouveautés de la version 3</a></li></ol>`],
 
-['nouveautes.html', 'Nouveautés de la version 3', ['nouveautés', 'version 3', 'Electron', 'évolution'], `
+['nouveautes.html', 'Nouveautés de la version 3', ['nouveautés', 'version 3', 'Electron', 'évolution', 'glisser-déposer'], `
+<h2>Version 3.1 : gestion plus rapide dans l'explorateur</h2>
+<ul><li><b>Glisser-déposer</b> pour déplacer (ou copier avec <kbd>Ctrl</kbd>) sur un dossier de la liste, de l'arborescence ou du fil d'Ariane, avec <b>Annuler</b> ; dépôt de <b>dossiers entiers</b> depuis Windows.</li>
+<li><b>Sélection multiple</b> par cases à cocher, nombre et taille sélectionnés ; suppression, déplacement, copie, téléchargement de toute la sélection.</li>
+<li><b>Couper / copier / coller</b> entre dossiers et bibliothèques, <b>renommage en série</b>, propriétés, copier le chemin, extraire / archiver en un clic, navigation Précédent / Suivant / Parent.</li>
+<li><b>Menus du clic droit</b> complets (éléments, vide de la liste, arborescence, validation, journal, personnes) et <a href="explorateur.html">raccourcis clavier</a>.</li></ul>
+<h2>Version 3.0</h2>
 <p>GestSP 3 est l'évolution de GestSP 2 (Python / Qt) vers le moteur <b>Electron</b>, sur le même principe que <b>SPRE Terrain</b> et <b>CNC Studio</b>.</p>
 <h2>Installation et mises à jour</h2>
 <ul>
@@ -91,12 +97,32 @@ personnes le voient aussi dans leur navigateur. GestSP ne garde pas de copie des
 <dl>
 <dt>＋ Dossier, ⤒ Déposer</dt><dd>Créer un dossier ; déposer des fichiers du PC. Vous pouvez aussi <b>glisser des fichiers depuis l'Explorateur Windows</b> dans la liste. Avec le profil Utilisateur ou Contrôle total, « Choisir plusieurs dossiers… » dépose les mêmes fichiers dans plusieurs dossiers en une fois, et des indicateurs peuvent être posés au passage.</dd>
 <dt>⤓ Télécharger, ⤓ Tout télécharger</dt><dd>Télécharger la sélection, ou tout le dossier ouvert avec ses sous-dossiers ; « Tout télécharger » enregistre aussi les indicateurs dans <code>_gestsp_indicateurs.json</code>, réutilisé par le <a href="rearchiver.html">réarchivage</a>.</dd>
-<dt>✎ Renommer, ➜ Déplacer, ⧉ Copier</dt><dd>Déplacer ou copier vers un autre dossier, y compris d'une autre bibliothèque.</dd>
+<dt>✎ Renommer, ➜ Déplacer, ⧉ Copier, 📋 Coller</dt><dd>Déplacer ou copier vers un autre dossier, y compris d'une autre bibliothèque ; ou couper / copier puis coller dans le dossier de destination.</dd>
 <dt>🗑 Supprimer</dt><dd>Met à la corbeille du site (récupérable par SharePoint).</dd>
 <dt>🕘 Versions, 🔐 Droits, ✉ Diffuser</dt><dd>Voir <a href="versions.html">Versions</a>, <a href="droits.html">Droits</a>, <a href="diffusion.html">Diffusion</a>.</dd>
 </dl>
-<p><b>Clic droit</b> sur un document : ouvrir sur le PC, ouvrir dans le navigateur, copier le lien, demander une relecture… Sur un dossier : surveiller (<a href="alertes.html">alertes</a>), ajouter aux favoris, effacer et réarchiver.</p>
-<p>Sélection multiple : <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic. Double-clic : ouvrir. <kbd>F5</kbd> : actualiser. Un 🔒 signale des autorisations propres, un ✎ un document extrait.</p>`],
+<h2>Sélection multiple</h2>
+<p>Cochez les cases devant les éléments (la case de l'en-tête sélectionne tout), ou <kbd>Ctrl</kbd>+clic, <kbd>Maj</kbd>+clic, <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Maj</kbd>+flèches. Le nombre d'éléments et la taille sélectionnés s'affichent sous la barre d'actions. Toutes les actions (supprimer, déplacer, copier, télécharger, indicateurs, diffuser…) s'appliquent à toute la sélection.</p>
+<h2>Glisser-déposer</h2>
+<ul><li><b>Déplacer</b> : glissez la sélection sur un dossier de la liste, de l'arborescence de gauche ou du fil d'Ariane (en haut). Avec <kbd>Ctrl</kbd> enfoncé : <b>copier</b>. Un message propose <b>Annuler</b> pour remettre les éléments à leur place.</li>
+<li><b>Depuis Windows</b> : glissez des fichiers <b>ou des dossiers</b> de l'Explorateur Windows dans la liste (dossier ouvert) ou sur un dossier. Les dossiers sont déposés avec tout leur contenu et leurs sous-dossiers.</li></ul>
+<h2>Menus du clic droit</h2>
+<img src="images/menu_clic_droit.png" alt="Menu du clic droit">
+<ul><li><b>Sur un ou plusieurs éléments</b> : ouvrir (PC, navigateur, Office en ligne), couper, copier, coller dans un dossier, déplacer vers, copier vers, renommer (ou <b>renommer en série</b>), supprimer, indicateurs, diffuser, demander une relecture, versions, extraire / archiver une version, télécharger, copier le lien ou le chemin, propriétés, droits, surveiller, favoris, effacer et réarchiver.</li>
+<li><b>Dans le vide de la liste ou sur un dossier de l'arborescence</b> : nouveau dossier, déposer des fichiers ou des dossiers du PC, coller, tout sélectionner, actualiser, ouvrir dans le navigateur, copier le lien, tout télécharger, surveiller, favoris, droits.</li></ul>
+<h2>Renommer en série</h2>
+<p>Sélectionnez plusieurs éléments puis <kbd>F2</kbd> : modèle de nom avec <code>{nom}</code> (nom actuel), <code>{n}</code> (numéro), <code>{date}</code> (date de modification), et rechercher / remplacer. L'aperçu montre les nouveaux noms ; l'extension est conservée.</p>
+<h2>Raccourcis clavier</h2>
+<table><tr><th>Touche</th><th>Action</th></tr>
+<tr><td><kbd>Entrée</kbd> / double-clic</td><td>ouvrir</td></tr>
+<tr><td><kbd>Suppr</kbd></td><td>supprimer la sélection</td></tr>
+<tr><td><kbd>F2</kbd></td><td>renommer (en série si plusieurs)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>X</kbd> / <kbd>C</kbd> / <kbd>V</kbd></td><td>couper / copier / coller</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>Échap</kbd></td><td>tout sélectionner, désélectionner</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>filtrer le dossier</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd>, <kbd>Retour arrière</kbd></td><td>précédent / suivant, dossier parent</td></tr>
+<tr><td><kbd>F5</kbd></td><td>actualiser</td></tr></table>
+<p>Un 🔒 signale des autorisations propres, un ✎ un document extrait.</p>`],
 
 ['indicateurs.html', 'Indicateurs', ['indicateurs', 'métadonnées', 'étiquettes', 'GestDoc', 'suggestions', 'apprentissage', 'colonnes', 'Statut'], `
 <p>Les indicateurs sont des colonnes SharePoint ajoutées aux bibliothèques ; ils servent à classer et à <a href="recherche.html">rechercher</a>.</p>

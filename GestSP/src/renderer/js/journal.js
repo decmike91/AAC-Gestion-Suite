@@ -19,7 +19,13 @@ const Journal = {
     const b = $('#jn-body', this.node); b.innerHTML = '';
     const g = grid({ cols: [{ key: 'date', label: 'Date', cls: 'nw', render: r => fmt.date(r.date) }, { key: 'utilisateur', label: 'Utilisateur', cls: 'q' }, { key: 'action', label: 'Opération', render: r => el('b', r.action) },
       { key: 'document', label: 'Document', render: r => el('span', { style: { wordBreak: 'break-all' } }, r.document) }, { key: 'details', label: 'Détails', cls: 'q' }, { key: 'etat', label: 'État', render: r => el('span' + (r.etat === 'OK' ? '.okc' : '.err'), r.etat) }],
-    rows: this.visibles(), key: r => r.date + r.document + r.action, sortKey: 'date', empty: 'Journal vide.' });
+    rows: this.visibles(), key: r => r.date + r.document + r.action, sortKey: 'date', empty: 'Journal vide.', onMenu: (e, r) => {
+      const lib = (App.state.libs || []).find(l => String(r.document || '').toLowerCase().startsWith(l.rootUrl.toLowerCase() + '/'));
+      menu(e.clientX, e.clientY, [
+        { label: '📋 Copier la ligne', run: () => { api.clipboard([fmt.date(r.date), r.utilisateur, r.action, r.document, r.details, r.etat].join('\t')); toast('Ligne copiée.', 'ok'); } },
+        { label: '🗂 Afficher dans l\'explorateur', disabled: !lib, run: () => { App.lib = lib.id; App.folder = r.document.replace(/\/[^/]+$/, ''); App.go('explorateur'); } },
+      ]);
+    } });
     g.state.dir = -1; g.redraw(); b.append(g.el);
   },
   async exporter() {

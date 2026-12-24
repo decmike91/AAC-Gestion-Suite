@@ -157,7 +157,10 @@ class Service {
       let i = 0;
       for (const it of items) {
         t.progress(i++, items.length, it.name);
-        try { const u = copy ? await c.copy(l, it, destFolder) : await c.move(l, it, destFolder); out.push({ name: it.name, ok: true, url: u }); this.log(copy ? 'Copie' : 'Déplacement', it.url, '→ ' + u); }
+        try {
+          if (parentUrl(it.url).toLowerCase() === destFolder.replace(/\/$/, '').toLowerCase() && !copy) { out.push({ name: it.name, ok: true, url: it.url, from: it.url, same: true }); continue; }
+          if (it.isFolder && (destFolder.toLowerCase() + '/').startsWith(it.url.toLowerCase() + '/')) throw new SPError(`Impossible de ${copy ? 'copier' : 'déplacer'} un dossier dans lui-même.`);
+          const u = copy ? await c.copy(l, it, destFolder) : await c.move(l, it, destFolder); out.push({ name: it.name, ok: true, url: u, from: it.url, isFolder: !!it.isFolder }); this.log(copy ? 'Copie' : 'Déplacement', it.url, '→ ' + u); }
         catch (e) { out.push({ name: it.name, ok: false, error: first(e) }); this.log(copy ? 'Copie' : 'Déplacement', it.url, first(e), 'Erreur'); }
       }
       this.index.delete(l.id); if (destLibId) this.index.delete(destLibId);
@@ -178,16 +181,26 @@ class Service {
     if (!l.rights.add) throw new SPError("Vous n'avez pas le droit d'ajouter dans cette bibliothèque.", 403);
     if (folders.length > 1) this.allow(l, 'multi_deposit');
     const meta = Object.fromEntries(Object.entries(metadata || {}).filter(([, v]) => !(v === null || v === '' || (Array.isArray(v) && !v.length))));
+    // dossiers du PC : déposés avec leur arborescence (fichiers temporaires exclus)
+    const excl = (this.s.archive_exclude || []).concat([MANIFEST]); const list = [];
+    const walk = async (dir, rel) => {
+      for (const e of (await fsp.readdir(dir, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name, 'fr'))) {
+        if (C.isExcluded(e.name, excl)) continue;
+        if (e.isDirectory()) await walk(path.join(dir, e.name), rel + '/' + e.name); else if (e.isFile()) list.push({ f: path.join(dir, e.name), rel });
+      }
+    };
+    for (const f of files) { const st = await fsp.stat(f).catch(() => null); if (st && st.isDirectory()) await walk(f, path.basename(f)); else list.push({ f, rel: '' }); }
     return this.run('Dépôt', async t => {
-      const out = []; const total = folders.length * files.length; let n = 0;
-      for (const folder of folders) for (const f of files) {
+      const out = []; const total = folders.length * list.length; let n = 0; const cache = new Set();
+      for (const folder of folders) for (const { f, rel } of list) {
         t.progress(n++, total, path.basename(f));
         try {
           const st = await fsp.stat(f); const src = await this.fileSource(f, st.size);
-          const item = await c.upload(l, folder, src, path.basename(f), { overwrite, progress: (d, tt) => this.notify('progress', { id: t.id, label: 'Dépôt', done: n - 1 + (tt ? d / tt : 0), total, detail: path.basename(f) }) });
+          const dest = rel ? await c.ensureFolderPath(l, folder, rel, cache) : folder;
+          const item = await c.upload(l, dest, src, path.basename(f), { overwrite, progress: (d, tt) => this.notify('progress', { id: t.id, label: 'Dépôt', done: n - 1 + (tt ? d / tt : 0), total, detail: path.basename(f) }) });
           if (Object.keys(meta).length && item.id != null) await c.setFields(l, item.id, meta, this.kinds()).catch(e => { throw new SPError('fichier déposé, indicateurs non appliqués : ' + first(e)); });
-          out.push({ name: path.basename(f), folder, ok: true, url: item.url }); this.log('Dépôt', item.url, 'depuis ' + f);
-        } catch (e) { if (e.cancelled) throw e; out.push({ name: path.basename(f), folder, ok: false, error: first(e) }); this.log('Dépôt', f, first(e), 'Erreur'); }
+          out.push({ name: (rel ? rel + '/' : '') + path.basename(f), folder, ok: true, url: item.url }); this.log('Dépôt', item.url, 'depuis ' + f);
+        } catch (e) { if (e.cancelled) throw e; out.push({ name: (rel ? rel + '/' : '') + path.basename(f), folder, ok: false, error: first(e) }); this.log('Dépôt', f, first(e), 'Erreur'); }
       }
       this.index.delete(l.id); return out;
     });

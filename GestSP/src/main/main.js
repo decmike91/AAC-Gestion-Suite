@@ -194,7 +194,8 @@ h('open:sp', async (libId, item, mode) => {
 });
 h('diffuse', async o => { const r = await svc.diffuse(o); if (o.open !== false) { const e = await shell.openPath(r.eml); if (e) { log('Ouverture du brouillon impossible (' + e + ') : lien mailto.'); shell.openExternal(r.mailto); } } return r; });
 h('clipboard', t => { require('electron').clipboard.writeText(String(t)); return true; });
-h('dropPaths', paths => paths.filter(p => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } }));
+h('dropPaths', paths => paths.filter(p => { try { const s = fs.statSync(p); return s.isFile() || s.isDirectory(); } catch (e) { return false; } }).map(p => ({ path: p, dir: fs.statSync(p).isDirectory() })));
+h('dlg:folders', async (title = 'Dossiers à déposer') => { const r = await dialog.showOpenDialog(win, { title, properties: ['openDirectory', 'multiSelections'] }); return r.canceled ? [] : r.filePaths; });
 h('app:quitter', () => { quitOk = true; app.quit(); });
 h('app:shortcut', () => {
   if (process.platform !== 'win32') return { ok: false, msg: 'Disponible uniquement sous Windows.' };

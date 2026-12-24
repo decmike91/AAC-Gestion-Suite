@@ -1,7 +1,7 @@
 {
   "name": "gestsp",
   "productName": "GestSP",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "GestSP : gestion documentaire du SharePoint CEA Collab (aaccea.cea.fr) — explorateur, indicateurs, archivage PC → SharePoint, droits, diffusion, suivi",
   "main": "src/main/main.js",
   "author": {

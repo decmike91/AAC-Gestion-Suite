@@ -101,8 +101,9 @@ const Dialogs = {
     const over = el('input', { type: 'checkbox' });
     const ls = await call('list', libId, folder).catch(() => ({ columns: [] }));
     const form = ls.columns.length && lib.caps.indicators ? this.champsIndicateurs(ls.columns, {}, { multiItems: true }) : null;
-    const r = await modal({ title: `Déposer ${paths.length} fichier(s)`, wide: true, body: el('div',
+    const r = await modal({ title: `Déposer ${paths.length} élément(s)`, wide: true, body: el('div',
       el('ul', { style: { maxHeight: '120px', overflow: 'auto' } }, paths.map(p => el('li', p))),
+      el('p.hint', 'Les dossiers sont déposés avec tout leur contenu (sous-dossiers recréés, fichiers temporaires exclus).'),
       el('div.form', el('label', 'Dossier(s) de destination'), el('div', destLab, multiOk ? el('button.btn.sm', { style: { marginTop: '4px' }, on: { click: async () => {
         const c = await this.choisirDossier('Dossiers de destination', { multi: true, libs: [lib] }); if (c && c.length) { dests = c; destLab.textContent = c.map(x => x.url).join('\n'); destLab.style.whiteSpace = 'pre-wrap'; }
       } } }, 'Choisir plusieurs dossiers…') : el('div.hint', 'Dépôt dans plusieurs dossiers : profil Utilisateur ou Contrôle total.')),
@@ -118,8 +119,8 @@ const Dialogs = {
   async deplacer(libId, items, copy, onDone) {
     const d = await this.choisirDossier(`${copy ? 'Copier' : 'Déplacer'} ${items.length} élément(s) vers…`);
     if (!d) return;
-    const res = await call('moveCopy', libId, items, d.lib, d.url, copy);
-    resultats(copy ? 'Copie' : 'Déplacement', res); onDone && onDone();
+    const res = await call('moveCopy', libId, items, d.lib, d.url, copy).catch(() => null); if (!res) return;
+    if (onDone && onDone.length) onDone(res, d); else { resultats(copy ? 'Copie' : 'Déplacement', res); onDone && onDone(); }
   },
 
   /* ---------- diffusion ---------- */

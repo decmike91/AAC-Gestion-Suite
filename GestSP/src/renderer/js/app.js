@@ -39,9 +39,11 @@ function tagChips(vals) {
   const tags = (App.settings && App.settings.tags) || [];
   return el('span.chips', fmt.list(vals).map(v => { const t = tags.find(x => x.name === v); return t ? el('span.chip.c', { style: { background: t.color } }, v) : el('span.chip', v); }));
 }
-function toast(msg, kind = '') {
+/* action : { label, run } — bouton dans le message (ex. « Annuler » un déplacement) */
+function toast(msg, kind = '', action = null) {
   const d = el('div' + (kind === 'err' ? '.e' : kind === 'ok' ? '.o' : ''), String(msg));
-  $('#toast').append(d); setTimeout(() => d.remove(), kind === 'err' ? 9000 : 4000);
+  if (action) d.append(' ', el('button.btn.sm', { style: { marginLeft: '8px' }, on: { click: () => { d.remove(); action.run(); } } }, action.label));
+  $('#toast').append(d); setTimeout(() => d.remove(), action ? 12000 : kind === 'err' ? 9000 : 4000);
 }
 function status(msg) { $('#msg').textContent = msg; }
 const errMsg = e => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -80,7 +82,7 @@ function resultats(titre, res) {
 }
 function menu(x, y, items) {
   $$('.menu').forEach(m => m.remove());
-  const m = el('div.menu', items.map(it => it === '-' ? el('hr') : el('button', { disabled: !!it.disabled, on: { click: () => { m.remove(); it.run(); } } }, it.label)));
+  const m = el('div.menu', items.map(it => { if (it === '-') return el('hr'); const [lab, rac] = it.label.split(/ {3,}/); return el('button', { disabled: !!it.disabled, on: { click: () => { m.remove(); it.run(); } } }, el('span', lab), rac ? el('kbd.rac', rac) : ''); }));
   document.body.append(m);
   const r = m.getBoundingClientRect(); m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px'; m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
   setTimeout(() => document.addEventListener('click', () => m.remove(), { once: true }), 0);
@@ -88,7 +90,8 @@ function menu(x, y, items) {
 
 /* ------------------------------------------------------------------ tableau triable */
 /* cols : [{ key, label, get(row) → valeur triable, render(row) → contenu, cls }] */
-function grid({ cols, rows, key = r => r.url, sel = null, onOpen = null, onSel = null, onMenu = null, sortKey = null, check = false, empty = 'Aucun élément.' }) {
+/* drag : { start(lignes, e), canDrop(ligne) → bool, drop(ligne, e) } pour le glisser-déposer */
+function grid({ cols, rows, key = r => r.url, sel = null, onOpen = null, onSel = null, onMenu = null, sortKey = null, check = false, empty = 'Aucun élément.', drag = null }) {
   const state = { sortKey: sortKey || cols[0].key, dir: 1, sel: sel || new Set(), last: null };
   const table = el('table.grid'); const thead = el('thead'), tbody = el('tbody'); table.append(thead, tbody);
   const sorted = () => { const c = cols.find(x => x.key === state.sortKey); if (!c) return rows; const g = c.get || (r => r[c.key]); return rows.slice().sort((a, b) => ((b.isFolder ? 1 : 0) - (a.isFolder ? 1 : 0)) || cmp(g(a), g(b)) * state.dir); };
@@ -112,6 +115,15 @@ function grid({ cols, rows, key = r => r.url, sel = null, onOpen = null, onSel =
         state.last = k; paint(); onSel && onSel(state.sel);
       });
       if (onOpen) t.addEventListener('dblclick', () => onOpen(r));
+      if (drag) {
+        t.draggable = true;
+        t.addEventListener('dragstart', e => { if (!state.sel.has(k)) { state.sel.clear(); state.sel.add(k); paint(); onSel && onSel(state.sel); } drag.start(rows.filter(x => state.sel.has(key(x))), e); });
+        if (drag.canDrop && drag.canDrop(r)) {
+          t.addEventListener('dragover', e => { if (drag.accept(e, r)) { e.preventDefault(); e.stopPropagation(); t.classList.add('dropin'); } });
+          t.addEventListener('dragleave', () => t.classList.remove('dropin'));
+          t.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); t.classList.remove('dropin'); drag.drop(r, e); });
+        }
+      }
       if (onMenu) t.addEventListener('contextmenu', e => { e.preventDefault(); if (!state.sel.has(k)) { state.sel.clear(); state.sel.add(k); paint(); onSel && onSel(state.sel); } onMenu(e, r); });
       tbody.append(t);
     }

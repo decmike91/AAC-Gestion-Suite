@@ -8,6 +8,13 @@ La version 3 est l'évolution de GestSP 2 (Python + PySide6) vers le moteur **El
 **SPRE Terrain** et **CNC Studio** : application portable sans installation, programme `GestSP.exe` = electron.exe officiel
 non modifié, mises à jour par `resources\app.asar` seul, signé.
 
+## Nouveautés 3.1
+
+- **Glisser-déposer** dans l'explorateur : la sélection glissée sur un dossier (liste, arborescence ou fil d'Ariane) est déplacée, ou copiée avec `Ctrl` ; « Annuler » remet tout en place. Depuis Windows, on peut déposer des **dossiers entiers** (arborescence recréée).
+- **Sélection multiple** par cases à cocher (nombre et taille affichés) ; suppression, déplacement, copie, téléchargement, indicateurs de toute la sélection.
+- **Couper / copier / coller** entre dossiers et bibliothèques, **renommage en série** (`{nom}`, `{n}`, `{date}`, rechercher / remplacer), propriétés, copier le chemin, extraire / archiver en un clic, Précédent / Suivant / Parent.
+- **Menus du clic droit** partout (éléments, vide de la liste, arborescence, validation, journal, personnes) et **raccourcis clavier** (`Suppr`, `F2`, `Ctrl+X/C/V`, `Ctrl+A`, `Ctrl+F`, `Alt+←`…).
+
 ## Installation (Windows 10 / 11)
 
 1. Créez un dossier, par exemple `C:\Outils\GestSP`, et excluez-le de l'antivirus **avant** d'y télécharger le zip si votre
@@ -37,7 +44,7 @@ Le réseau passe par Chromium : **proxy et certificats de Windows** sont utilis�
 
 | Vue | Contenu |
 |---|---|
-| Explorateur | bibliothèques et dossiers, aperçu PDF / images / texte, glisser-déposer depuis Windows, dépôt dans plusieurs dossiers, télécharger / tout télécharger, renommer, déplacer, copier (entre bibliothèques), corbeille, versions et extraction, droits, diffusion, alertes, favoris |
+| Explorateur | bibliothèques et dossiers, aperçu PDF / images / texte, glisser-déposer (déplacer / copier avec Ctrl entre dossiers, avec Annuler ; fichiers et dossiers depuis Windows), sélection multiple par cases, couper / copier / coller, renommage en série, menus du clic droit et raccourcis clavier, dépôt dans plusieurs dossiers, télécharger / tout télécharger, renommer, déplacer, copier (entre bibliothèques), corbeille, versions et extraction, droits, diffusion, alertes, favoris |
 | Recherche | mots clés, `"expression"`, `#indicateur`, `-exclure`, `.pdf`, filtres par indicateur, plusieurs bibliothèques, contenu des documents (recherche SharePoint), recherches enregistrées, export Excel |
 | Archivage | dossier du PC → SharePoint avec classement `{annee}/{type}/…`, simulation, conflits, indicateurs, rapport CSV ; structure de dossiers ; effacer et réarchiver (sauvegarde complète vérifiée, indicateurs et relecteurs restaurés) |
 | Table de suivi | tous les documents (au-delà du seuil de 5 000), indicateurs, extraction, conservation ; filtres ; export Excel |

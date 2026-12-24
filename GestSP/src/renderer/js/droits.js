@@ -25,7 +25,11 @@ const Droits = {
         { key: 'groups', label: 'Groupes', get: p => p.groups.join(), render: p => el('span.chips', p.groups.map(g => el('span.chip', g))) },
         { key: 'levels', label: 'Niveau sur le site', get: p => p.levels.join(), render: p => (p.levels.length ? el('b', p.levels.join(', ')) : el('span.q', 'aucun accès direct au site')) },
         { key: 'x', label: '', nosort: true, render: p => el('button.btn.sm', { on: { click: () => this.acces(p) } }, 'Voir ses accès') },
-      ], rows, key: p => String(p.id), empty: 'Personne.' }).el);
+      ], rows, key: p => String(p.id), empty: 'Personne.', onOpen: p => this.acces(p), onMenu: (e, p) => menu(e.clientX, e.clientY, [
+        { label: '🔎 Voir ses accès', run: () => this.acces(p) },
+        { label: '✉ Copier l\'adresse e-mail', disabled: !p.email, run: () => { api.clipboard(p.email); toast('Adresse copiée.', 'ok'); } },
+        { label: '📋 Copier l\'identifiant', run: () => { api.clipboard(p.login); toast('Identifiant copié.', 'ok'); } },
+      ]) }).el);
     };
     q.addEventListener('input', draw);
     b.append(el('div.toolbar', { style: { marginBottom: '8px' } }, q, el('span.hint', `${d.people.length} personne(s) inscrite(s) sur le site`), el('span.grow'),

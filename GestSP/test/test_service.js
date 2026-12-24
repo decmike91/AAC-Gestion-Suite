@@ -30,6 +30,20 @@ function svc(user) {
   const loc = path.join(tmp, 'local'); fs.mkdirSync(loc); fs.writeFileSync(path.join(loc, 'Devis ACME.pdf'), '%PDF-1.4 devis'); fs.writeFileSync(path.join(loc, 'notes.txt'), 'notes');
   const r = await mm.upload(D.id, ['/Documents partages/Factures', '/Documents partages/Rapports'], [path.join(loc, 'Devis ACME.pdf'), path.join(loc, 'notes.txt')], { metadata: { GSP_Statut: 'Brouillon', GSP_Indicateurs: ['Devis'] } });
   ok(r.length === 4 && r.every(x => x.ok) && m.find('/Documents partages/Rapports/notes.txt').item.fields.GSP_Statut === 'Brouillon', 'dépôt dans plusieurs dossiers avec indicateurs');
+  // dépôt d'un dossier du PC avec son arborescence (fichiers temporaires exclus)
+  const arbo = path.join(tmp, 'Lot 2027'); fs.mkdirSync(path.join(arbo, 'Plans', 'Rev B'), { recursive: true });
+  fs.writeFileSync(path.join(arbo, 'Sommaire.txt'), 's'); fs.writeFileSync(path.join(arbo, 'Plans', 'Rev B', 'P1.pdf'), 'p'); fs.writeFileSync(path.join(arbo, 'Plans', '~$verrou.docx'), 'x');
+  const ra = await mm.upload(D.id, ['/Documents partages/Rapports'], [arbo, path.join(loc, 'notes.txt')], { overwrite: true });
+  ok(ra.length === 3 && ra.every(x => x.ok) && m.find('/Documents partages/Rapports/Lot 2027/Plans/Rev B/P1.pdf') && !m.find('/Documents partages/Rapports/Lot 2027/Plans/~$verrou.docx'), 'dépôt d\'un dossier du PC avec son arborescence');
+  const lot = (await mm.list(D.id, '/Documents partages/Rapports')).items.find(i => i.name === 'Lot 2027');
+  const rs = await mm.moveCopy(D.id, [lot], D.id, '/Documents partages/Rapports', false);
+  ok(rs[0].ok && rs[0].same, 'déplacement dans le même dossier : sans effet');
+  const rx = await mm.moveCopy(D.id, [lot], D.id, '/Documents partages/Rapports/Lot 2027/Plans', false);
+  ok(!rx[0].ok && /lui-même/.test(rx[0].error), 'déplacement d\'un dossier dans lui-même refusé');
+  const mv = await mm.moveCopy(D.id, [lot], D.id, '/Documents partages/Factures', false);
+  ok(mv[0].ok && mv[0].from === lot.url && m.find('/Documents partages/Factures/Lot 2027/Plans/Rev B/P1.pdf'), 'déplacement : adresse d\'origine fournie (annulation possible)');
+  await mm.moveCopy(D.id, [{ name: 'Lot 2027', url: mv[0].url, isFolder: true }], D.id, '/Documents partages/Rapports', false);
+  ok(!!m.find('/Documents partages/Rapports/Lot 2027/Sommaire.txt'), 'annulation du déplacement (retour au dossier d\'origine)');
   await assert.rejects(pl.upload(D.id, ['/Documents partages/Factures', '/Documents partages'], [path.join(loc, 'notes.txt')]), /droit d'ajouter/); n++;
   ok(jd.events.some(e => e[0] === 'journal') && (await mm.journal()).some(e => e.action === 'Dépôt'), 'journal local des opérations');
   // indicateurs + suggestions + apprentissage

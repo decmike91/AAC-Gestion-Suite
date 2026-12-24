@@ -65,10 +65,42 @@ const ok = (c, m) => { n++; if (!c) { fail++; console.log('✗ ' + m); } else co
   await win.click('#ex-bar >> text=＋ Dossier'); await win.fill('.modal input', 'Dossier test UI'); await win.click('.modal .btn.pri');
   await attendre(() => $$('#ex-tbl tbody tr').some(t => /Dossier test UI/.test(t.textContent)));
   ok(true, 'création de dossier');
+  // glisser-déposer interne : déplacer un document sur un dossier, puis « Annuler »
+  await win.click('#ex-crumbs a >> nth=0'); await attendre(() => $$('#ex-tbl tbody tr').some(t => /Lisez-moi/.test(t.textContent)) && App.folder === '/Documents partages');
+  await win.dragAndDrop('#ex-tbl tbody tr:has-text("Lisez-moi.txt")', '#ex-tbl tbody tr:has-text("Procédures")');
+  await attendre(() => !$$('#ex-tbl tbody tr').some(t => /Lisez-moi/.test(t.textContent)));
+  ok(await win.evaluate(() => /déplacé/.test($('#toast').textContent)), 'glisser-déposer : document déplacé dans un dossier');
+  await win.click('#toast button:has-text("Annuler")');
+  await attendre(() => $$('#ex-tbl tbody tr').some(t => /Lisez-moi/.test(t.textContent)));
+  ok(true, 'déplacement annulé');
+  // couper / coller au clavier
+  await win.click('#ex-tbl tbody tr:has-text("Lisez-moi.txt") td:nth-child(2)');
+  await win.keyboard.press('Control+x');
+  await win.dblclick('#ex-tbl tbody tr:has-text("Procédures")'); await attendre(() => App.folder.endsWith('/Procédures'));
+  await win.keyboard.press('Control+v');
+  await attendre(() => $$('#ex-tbl tbody tr').some(t => /Lisez-moi/.test(t.textContent)));
+  ok(true, 'couper / coller (Ctrl+X, Ctrl+V)');
+  await win.keyboard.press('Alt+ArrowLeft'); await attendre(() => App.folder === '/Documents partages' && $$('#ex-tbl tbody tr').length > 3);
+  ok(true, 'retour au dossier précédent (Alt+←)');
+  // menu du clic droit dans le vide, puis sur une sélection multiple
+  await win.dblclick('#ex-tbl tbody tr:has-text("Comptes rendus")'); await attendre(() => App.folder.endsWith('/Comptes rendus') && $$('#ex-tbl tbody tr').some(t => /Dossier test UI/.test(t.textContent)));
+  await win.click('#ex-tbl', { button: 'right', position: { x: 300, y: 500 } });
+  ok(await win.evaluate(() => /Nouveau dossier/.test($('.menu').textContent) && /Tout sélectionner/.test($('.menu').textContent)), 'menu du clic droit dans le dossier');
+  await win.keyboard.press('Escape'); await win.evaluate(() => $$('.menu').forEach(m => m.remove()));
+  await win.click('#ex-tbl tbody tr:has-text("Facture EDF") input[type=checkbox]');
+  await win.click('#ex-tbl tbody tr:has-text("Dossier test UI") input[type=checkbox]');
+  ok(await win.evaluate(() => /2 sélectionné/.test($('#ex-sel').textContent)), 'sélection multiple par cases à cocher');
+  await win.click('#ex-tbl tbody tr:has-text("Facture EDF")', { button: 'right' });
+  ok(await win.evaluate(() => /Supprimer \(2\)/.test($('.menu').textContent) && /Renommer en série/.test($('.menu').textContent)), 'menu du clic droit sur la sélection');
+  await shot('03b_menu', 'menu_clic_droit');
+  await win.evaluate(() => $$('.menu').forEach(m => m.remove()));
+  await win.keyboard.press('Delete'); await win.click('.modal .btn.ko');
+  await attendre(() => !$$('#ex-tbl tbody tr').some(t => /Facture EDF|Dossier test UI/.test(t.textContent)));
+  ok(true, 'suppression de la sélection (touche Suppr)');
   // droits d'un dossier
-  await win.click('#ex-tbl tbody tr:has-text("Dossier test UI")');
+  await win.click('#ex-tbl tbody tr:has-text("CR COPIL") td:nth-child(2)');
   await win.click('#ex-bar >> text=🔐 Droits'); await win.waitForSelector('.modal table.grid');
-  ok(await win.evaluate(() => /héritées/.test($('.modal').textContent) && $$('.modal tbody tr').length === 3), 'droits d\'un dossier (hérités, 3 groupes)');
+  ok(await win.evaluate(() => /héritées/.test($('.modal').textContent) && $$('.modal tbody tr').length === 3), 'droits d\'un document (hérités, 3 groupes)');
   await fermer();
   // recherche
   await win.click('#nav >> text=Recherche');
@@ -111,7 +143,7 @@ const ok = (c, m) => { n++; if (!c) { fail++; console.log('✗ ' + m); } else co
   // tableau de bord
   await win.click('#nav >> text=Tableau de bord'); await attendre(() => $$('#tb-body .kpi').length === 8);
   await shot('09_tableau', 'tableau');
-  ok(await win.evaluate(() => +$('#tb-body .kpi .v').textContent > 10), 'tableau de bord');
+  ok(await win.evaluate(() => +$('#tb-body .kpi .v').textContent >= 9), 'tableau de bord');
   // journal
   await win.click('#nav >> text=Journal'); await attendre(() => $$('#jn-body tbody tr').length >= 3);
   ok(await win.evaluate(() => /Archivage/.test($('#jn-body').textContent)), 'journal des opérations');
