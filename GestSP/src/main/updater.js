@@ -13,9 +13,9 @@ const crypto = require('crypto');
 
 const REPO = 'decmike91/AAC-Gestion-Suite';
 /* Clé publique de signature des mises à jour (Ed25519). La clé privée correspondante n'est jamais dans le dépôt :
-   elle est conservée par le SPRE et fournie à GitHub Actions par le secret SPRE_SIGN_KEY (même clé que SPRE Terrain et CNC Studio). */
+   elle est fournie à GitHub Actions par le secret AAC_SIGN_KEY du dépôt AAC-Gestion-Suite (même clé que AAC Gestion). */
 const CLE_PUBLIQUE = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAMcWgGqI4VezBOLYIa77yb09IXnowcNKQTZjjI4HSUbk=
+MCowBQYDK2VwAyEA8OAnljEZoyPQyUJWtmY7RiKonxMHuRFmQuvlH/fueG4=
 -----END PUBLIC KEY-----`;
 /* Contenu signé : nom de l'appli, version et empreinte SHA-256 de app.asar */
 const signee = (version, asar) => Buffer.from(`gestsp\n${version}\n${crypto.createHash('sha256').update(asar).digest('hex')}`);
@@ -88,7 +88,7 @@ async function prepare(zipPath, { current, electron, expectedSha, outDir, signat
   // signature : dans le zip (resources/app.asar.sig) ou fournie à part (fichier / release GestSP-x.y.z-app.asar.sig)
   const es = zipEntries(zbuf).find(x => /(^|\/)resources\/app\.asar\.sig$/i.test(x.name));
   const sig = es ? zipRead(zbuf, es).toString('utf8') : (typeof signature === 'function' ? await signature(pkg.version) : signature);
-  if (!verifier(pkg.version, asar, sig, clePublique)) throw new Error(sig ? 'signature invalide : ce fichier ne provient pas du SPRE ou a été modifié' : 'mise à jour non signée : installation refusée');
+  if (!verifier(pkg.version, asar, sig, clePublique)) throw new Error(sig ? 'signature invalide : ce fichier ne provient pas de AAC-Gestion-Suite ou a été modifié' : 'mise à jour non signée : installation refusée');
   const need = pkg.gestsp && pkg.gestsp.electron;
   if (need && electron && need !== electron) throw new Error(`la version ${pkg.version} utilise le moteur Electron ${need} (installé : ${electron}) : télécharger le zip complet et remplacer tout le dossier`);
   await fsp.mkdir(outDir, { recursive: true });

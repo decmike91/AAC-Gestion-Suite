@@ -59,7 +59,7 @@ jobs:
       actions: read
     env:
       RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/gestsp-v') && github.ref_name || inputs.release_tag }}
-      SIGN_KEY_PRESENT: ${{ secrets.SPRE_SIGN_KEY != '' }}
+      SIGN_KEY_PRESENT: ${{ secrets.AAC_SIGN_KEY != '' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -76,13 +76,13 @@ jobs:
       - name: Signature de app.asar (mise à jour intégrée)
         if: env.SIGN_KEY_PRESENT == 'true'
         env:
-          SPRE_SIGN_KEY: ${{ secrets.SPRE_SIGN_KEY }}
+          AAC_SIGN_KEY: ${{ secrets.AAC_SIGN_KEY }}
         run: node tools/sign_asar.js dist/win-unpacked/resources/app.asar
       - name: Signature absente
         if: env.SIGN_KEY_PRESENT != 'true'
         shell: pwsh
         run: |
-          Write-Host "::warning::Secret SPRE_SIGN_KEY absent dans ce dépôt : app.asar n'est pas signé. Le zip complet fonctionne, mais la mise à jour depuis l'application refusera cette version (voir LISEZMOI.md › Signature des mises à jour)."
+          Write-Host "::warning::Secret AAC_SIGN_KEY absent dans ce dépôt : app.asar n'est pas signé. Le zip complet fonctionne, mais la mise à jour depuis l'application refusera cette version (voir LISEZMOI.md › Signature des mises à jour)."
       - name: Assemblage du dossier GestSP
         shell: pwsh
         run: |

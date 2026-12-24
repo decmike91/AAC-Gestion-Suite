@@ -61,10 +61,10 @@ version ne démarre pas dans les 2 minutes, l'ancienne est remise. **Le programm
 
 ### Signature des mises à jour
 
-La clé publique intégrée est celle du SPRE (la même que SPRE Terrain et CNC Studio). La CI signe `app.asar` avec le secret
-**`SPRE_SIGN_KEY`** : ajoutez ce secret (même clé privée que dans le dépôt de SPRE Terrain) dans
-*Settings › Secrets and variables › Actions* du dépôt AAC-Gestion-Suite. Sans lui, le zip complet fonctionne mais la mise à
-jour depuis l'application refuse la version (« mise à jour non signée »).
+La clé publique intégrée (`src/main/updater.js`) est celle du dépôt AAC-Gestion-Suite, la même que AAC Gestion. La CI
+signe `app.asar` avec le secret **`AAC_SIGN_KEY`** du dépôt (*Settings › Secrets and variables › Actions*). Sans lui, le zip
+complet fonctionne mais la mise à jour depuis l'application refuse la version (« mise à jour non signée »). Signer à la
+main : `AAC_SIGN_KEY_FILE=cle_privee.pem node tools/sign_asar.js app.asar GestSP-x.y.z-app.asar.sig`.
 
 ## Développement
 

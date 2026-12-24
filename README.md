@@ -18,4 +18,4 @@ modifié, mises à jour par `resources\app.asar` signé.
 
 - Code et documentation : `GestSP/` ([LISEZMOI](GestSP/LISEZMOI.md)) ; tests `cd GestSP && npm ci && npm test`.
 - Compilation et publication : GitHub Actions (`.github/workflows/gestsp.yml`, déclenché par les changements de `GestSP/`),
-  releases `gestsp-vX.Y.Z`.
+  releases `gestsp-vX.Y.Z` ; `app.asar` signé avec le secret `AAC_SIGN_KEY` (même clé que AAC Gestion).
